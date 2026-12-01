@@ -1,0 +1,15 @@
+**/bin/
+**/obj/
+**/node_modules/
+**/dist/
+**/.angular/
+.git/
+.env
+.env.*
+!.env.example
+**/secrets.json
+**/*.user
+**/*.suo
+**/*.log
+TestResults/
+coverage/
