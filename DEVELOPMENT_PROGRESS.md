@@ -90,7 +90,7 @@ Configure an email provider and verify browser login against the real API with a
 
 ## Phase 4 — Core fleet operations
 
-**Status:** In progress; vehicle, driver, assignment, and trip operations are connected workflows.
+**Status:** In progress; vehicle, driver, assignment, trip, and fuel operations are connected workflows.
 
 ### Completed in this slice
 
@@ -102,19 +102,27 @@ Configure an email provider and verify browser login against the real API with a
 - Standardized driver missing-record errors as Problem Details and capped driver search at 100 characters; added regression checks for search validation and owner-only writes.
 - Added inline, lazy-loaded vehicle assignment controls with paginated eligible-driver search, owner-only assignment/end actions, and explicit retry/error states.
 - Added trip scheduling from a vehicle’s active assignment, status-filtered trip history, pagination, and planned/start/complete/cancel lifecycle controls with mileage and time validation.
+- Added tenant-scoped fuel record listing, vehicle filtering, pagination, owner-only creation/removal, active-driver linking, and vehicle odometer advancement.
+- Distinguished a vehicle with no active assignment from assignment-service failures; fuel form validation and vehicle-search errors are surfaced and associated accessibly.
+- Added maintenance record and schedule workflows with owner-only mutations, independent loading/error/retry states, accessible field errors, and mileage/due-trigger validation aligned with the API.
+- Added a vehicle documents view for insurance, registration, inspections, and permits, including searchable vehicle selection, upload metadata/file validation, expiry status, download, archive, and owner-only mutations.
 
 ### Verification
 
 - Shared pagination boundary unit tests pass, including the maximum page value.
-- Angular production build passes without component-style budget warnings.
+- Angular production build passes; the initial JavaScript bundle exceeds the 500 kB warning budget.
 - Vehicle tenant-isolation coverage verifies trusted tenant stamping, list isolation, cross-tenant not-found behavior, and protected deletion. Driver integration coverage verifies tenant separation, owner-only mutations, search limits, and Problem Details responses.
-- Backend test suite: 77 passed. Angular tests: 23 passed across 11 files. API build: zero warnings and errors; Angular production build passes.
+- Backend test suite: 91 passed. Angular tests: 23 passed across 11 files. API build: zero warnings and errors.
+- Fuel component tests: 7 passed, covering role-based controls, creation, assignment lookup outcomes, search submission, and associated field errors. The production build completes; its initial bundle is above the 500 kB warning budget.
+- Maintenance component tests: 7 passed, covering mileage defaults and limits, schedule trigger validation, completion focus behavior, role-based controls, independent loading, and vehicle retry errors. The production build completes with an initial bundle of 584.49 kB against the 500 kB warning budget.
+- Vehicle document service and component tests: 8 passed, covering paginated retrieval, multipart upload, download/archive endpoints, owner-only controls, expiry validation, focus, and file-size limits. The full Angular suite passes 47 tests; production build completes with an initial bundle of 619.50 kB against the 500 kB warning budget.
 - Browser verification with intercepted API responses exercised vehicle and driver create/edit/status/remove, the assignment 404/unassigned state, eligible-driver search and assignment, trip list and schedule form, current-assignment lookup, completion form, and authenticated navigation. Dashboard and vehicle layouts were checked at 1440px, 768px, 390px, and 320px; assignment and trip forms were checked at mobile and desktop widths. Light/dark rendering showed no horizontal overflow.
 
 ### Outstanding
 
-- Continue with fuel and maintenance workflows after the corresponding operation requirements and authorization boundaries are validated. Trip delivery evidence and document/insurance views also remain.
+- Verify maintenance and vehicle document workflows against the authenticated live API. Trip delivery evidence also remains.
+- Verify fuel workflows against the authenticated live API; browser checks to date used intercepted responses.
 
 ### Next
 
-Continue with fuel operations after validating their requirements and authorization boundaries.
+Continue Phase 4 with trip delivery evidence; verify maintenance and vehicle documents against the authenticated live API.

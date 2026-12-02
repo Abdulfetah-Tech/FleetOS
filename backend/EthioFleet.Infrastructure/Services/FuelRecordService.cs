@@ -32,6 +32,7 @@ public sealed class FuelRecordService(AppDbContext dbContext) : IFuelRecordServi
             return FuelRecordResult.Failure("Trip was not found.", notFound: true);
         }
 
+        vehicle.RecordOdometer(request.Odometer);
         var record = new FuelRecord(vehicle.OrganizationId, vehicle, driver, trip, request.OccurredAt,
             request.QuantityLiters, request.UnitPrice, request.Odometer, request.Station,
             request.CurrencyCode, request.ReceiptReference, request.Notes);
