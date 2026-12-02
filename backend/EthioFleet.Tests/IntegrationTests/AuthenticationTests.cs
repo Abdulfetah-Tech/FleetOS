@@ -251,7 +251,7 @@ public sealed class AuthenticationTests : IAsyncLifetime
             tripA.Complete(DateTimeOffset.UtcNow.AddHours(-20), 125m);
             contextA.Trips.Add(tripA);
             contextA.MaintenanceRecords.Add(new EthioFleet.Domain.Maintenance.MaintenanceRecord(tenantA, vehicleA,
-                MaintenanceType.Preventive, "Oil service", DateOnly.FromDateTime(DateTime.UtcNow), 120m, 2m, 3m));
+                MaintenanceType.Preventive, "Oil service", DateOnly.FromDateTime(DateTime.UtcNow), 125m, 2m, 3m));
             await contextA.SaveChangesAsync();
         }
         await using (var contextB = new AppDbContext(

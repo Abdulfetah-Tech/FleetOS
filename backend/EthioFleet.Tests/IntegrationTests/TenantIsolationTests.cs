@@ -1,5 +1,8 @@
 using EthioFleet.Application.Interfaces;
+using EthioFleet.Application.Fuel;
+using EthioFleet.Application.Maintenance;
 using EthioFleet.Application.Vehicles;
+using EthioFleet.Domain.Maintenance;
 using EthioFleet.Domain.Organizations;
 using EthioFleet.Domain.Users;
 using EthioFleet.Domain.Vehicles;
@@ -124,6 +127,78 @@ public sealed class TenantIsolationTests : IAsyncLifetime
         Assert.True((await tenantAService.GetAsync(vehicleBId, CancellationToken.None)).NotFound);
         Assert.False(await tenantAService.DeleteAsync(vehicleBId, CancellationToken.None));
         Assert.Equal(1, (await tenantAService.ListAsync(new VehicleListQuery(), CancellationToken.None)).TotalCount);
+    }
+
+    [Fact]
+    public async Task FuelAndMaintenanceServicesScopeReadsAndWritesToTrustedTenant()
+    {
+        var organizationA = Guid.NewGuid();
+        var organizationB = Guid.NewGuid();
+        await SeedOrganizationsAsync(organizationA, organizationB);
+
+        Guid vehicleAId;
+        Guid vehicleBId;
+        Guid fuelAId;
+
+        await using (var tenantAContext = CreateContext(organizationA))
+        {
+            var vehicleA = CreateVehicle("FUEL-MAINT-A", null);
+            tenantAContext.Vehicles.Add(vehicleA);
+            await tenantAContext.SaveChangesAsync();
+            vehicleAId = vehicleA.Id;
+
+            var fuelService = new FuelRecordService(tenantAContext);
+            var fuel = await fuelService.CreateAsync(new CreateFuelRecordRequest(
+                vehicleA.Id, null, null, DateTimeOffset.UtcNow, 20m, 90m, 110m), CancellationToken.None);
+            fuelAId = fuel.FuelRecord!.Id;
+            Assert.Equal(organizationA, fuel.FuelRecord.OrganizationId);
+            Assert.Equal(110m, vehicleA.CurrentMileage);
+
+            var maintenanceService = new MaintenanceService(tenantAContext, new TestClock());
+            var maintenance = await maintenanceService.CreateRecordAsync(new CreateMaintenanceRecordRequest(
+                vehicleA.Id, MaintenanceType.Preventive, "Oil change",
+                DateOnly.FromDateTime(DateTime.UtcNow), 120m, 100m, 250m), CancellationToken.None);
+            Assert.Equal(organizationA, maintenance.OrganizationId);
+            Assert.Equal(120m, vehicleA.CurrentMileage);
+        }
+
+        await using (var tenantBContext = CreateContext(organizationB))
+        {
+            var vehicleB = CreateVehicle("FUEL-MAINT-B", null);
+            tenantBContext.Vehicles.Add(vehicleB);
+            await tenantBContext.SaveChangesAsync();
+            vehicleBId = vehicleB.Id;
+        }
+
+        await using var verifyTenantAContext = CreateContext(organizationA);
+        var verifyFuelService = new FuelRecordService(verifyTenantAContext);
+        var tenantAFuelPage = await verifyFuelService.ListAsync(
+            new FuelRecordListQuery(), CancellationToken.None);
+        Assert.Single(tenantAFuelPage.Items);
+        Assert.Equal(fuelAId, tenantAFuelPage.Items.Single().Id);
+        Assert.True((await verifyFuelService.GetAsync(Guid.NewGuid(), CancellationToken.None)).NotFound);
+        var crossTenantFuel = await verifyFuelService.CreateAsync(new CreateFuelRecordRequest(
+            vehicleBId, null, null, DateTimeOffset.UtcNow, 10m, 90m, 130m), CancellationToken.None);
+        Assert.True(crossTenantFuel.NotFound);
+
+        await using var verifyTenantBContext = CreateContext(organizationB);
+        var verifyTenantBFuel = await new FuelRecordService(verifyTenantBContext)
+            .GetAsync(fuelAId, CancellationToken.None);
+        Assert.True(verifyTenantBFuel.NotFound);
+
+        var verifyMaintenanceService = new MaintenanceService(verifyTenantAContext, new TestClock());
+        var maintenancePage = await verifyMaintenanceService.ListRecordsAsync(
+            vehicleAId, 1, 20, CancellationToken.None);
+        Assert.Single(maintenancePage.Items);
+        Assert.Equal(organizationA, maintenancePage.Items.Single().OrganizationId);
+
+        var crossTenantMaintenancePage = await verifyMaintenanceService.ListRecordsAsync(
+            vehicleBId, 1, 20, CancellationToken.None);
+        Assert.Empty(crossTenantMaintenancePage.Items);
+        await Assert.ThrowsAsync<KeyNotFoundException>(() =>
+            verifyMaintenanceService.CreateRecordAsync(new CreateMaintenanceRecordRequest(
+                vehicleBId, MaintenanceType.Preventive, "Cross-tenant repair",
+                DateOnly.FromDateTime(DateTime.UtcNow), 130m, 50m, 50m), CancellationToken.None));
     }
 
     [Fact]
