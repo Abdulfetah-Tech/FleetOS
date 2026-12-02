@@ -20,6 +20,9 @@ interface FuelForm {
   notes: string;
 }
 
+type FuelField = 'vehicleId' | 'quantityLiters' | 'unitPrice' | 'odometer';
+type FuelFieldErrors = Partial<Record<FuelField, string>>;
+
 @Component({
   selector: 'app-fuel-management',
   standalone: true,
@@ -41,6 +44,8 @@ export class FuelManagementComponent implements OnInit {
   protected readonly deletingId = signal<string | null>(null);
   protected readonly errorMessage = signal<string | null>(null);
   protected readonly formError = signal<string | null>(null);
+  protected readonly vehicleSearchError = signal<string | null>(null);
+  protected readonly fieldErrors = signal<FuelFieldErrors>({});
   protected readonly noticeMessage = signal<string | null>(null);
   protected readonly formOpen = signal(false);
   protected readonly selectedVehicle = signal<Vehicle | null>(null);
@@ -125,6 +130,7 @@ export class FuelManagementComponent implements OnInit {
     }
     this.formOpen.set(true);
     this.formError.set(null);
+    this.fieldErrors.set({});
     this.noticeMessage.set(null);
     this.selectedVehicle.set(null);
     this.chosenVehicleId = '';
@@ -141,23 +147,26 @@ export class FuelManagementComponent implements OnInit {
   closeForm(): void {
     this.formOpen.set(false);
     this.formError.set(null);
+    this.fieldErrors.set({});
     this.selectedVehicle.set(null);
   }
 
   searchVehicles(): void {
     this.vehicleChoicesLoading.set(true);
+    this.vehicleSearchError.set(null);
     this.vehicleService
       .list(1, 25, this.vehicleSearchText().trim())
       .pipe(finalize(() => this.vehicleChoicesLoading.set(false)))
       .subscribe({
         next: (page) => this.vehiclePage.set(page),
         error: (error: HttpErrorResponse) =>
-          this.formError.set(getApiMessage(error, 'Could not load vehicle candidates.')),
+          this.vehicleSearchError.set(getApiMessage(error, 'Could not load vehicle candidates.')),
       });
   }
 
   onVehicleSelected(vehicleId: string): void {
     this.chosenVehicleId = vehicleId;
+    this.clearFieldError('vehicleId');
     const vehicle = this.vehiclePage()?.items.find((item) => item.id === vehicleId) ?? null;
     this.selectedVehicle.set(vehicle);
     if (vehicle) {
@@ -169,31 +178,52 @@ export class FuelManagementComponent implements OnInit {
     if (!this.isCompanyOwner()) {
       return;
     }
+    this.formError.set(null);
+    this.fieldErrors.set({});
     const vehicle = this.selectedVehicle();
     if (!vehicle) {
-      this.formError.set('Please select a vehicle for this fuel log.');
+      this.fieldErrors.set({ vehicleId: 'Please select a vehicle for this fuel log.' });
       return;
     }
     if (this.form.quantityLiters <= 0) {
-      this.formError.set('Quantity in liters must be greater than zero.');
+      this.fieldErrors.set({ quantityLiters: 'Quantity in liters must be greater than zero.' });
       return;
     }
     if (this.form.unitPrice < 0) {
-      this.formError.set('Unit price cannot be negative.');
+      this.fieldErrors.set({ unitPrice: 'Unit price cannot be negative.' });
       return;
     }
     if (this.form.odometer < vehicle.currentMileage) {
-      this.formError.set(
-        `Odometer (${this.form.odometer} km) cannot be lower than the vehicle's current mileage (${vehicle.currentMileage} km).`,
-      );
+      this.fieldErrors.set({
+        odometer: `Odometer (${this.form.odometer} km) cannot be lower than the vehicle's current mileage (${vehicle.currentMileage} km).`,
+      });
       return;
     }
 
     this.saving.set(true);
-    this.formError.set(null);
     this.assignmentService.getActive(vehicle.id).subscribe({
       next: (assignment) => this.executeCreate(vehicle.id, assignment?.driverId ?? null),
-      error: () => this.executeCreate(vehicle.id, null),
+      error: (error: HttpErrorResponse) => {
+        if (error.status === 404) {
+          this.executeCreate(vehicle.id, null);
+          return;
+        }
+
+        this.saving.set(false);
+        this.formError.set(getApiMessage(error, "Could not load the vehicle's active assignment."));
+      },
+    });
+  }
+
+  clearFieldError(field: FuelField): void {
+    this.fieldErrors.update((errors) => {
+      if (!errors[field]) {
+        return errors;
+      }
+
+      const next = { ...errors };
+      delete next[field];
+      return next;
     });
   }
 

@@ -1,4 +1,4 @@
-<main class="vehicle-main" [attr.aria-busy]="loading()">
+<main class="vehicle-main">
   <header class="page-header">
     <div>
       <h1>Fuel</h1>
@@ -42,6 +42,8 @@
               name="vehicleId"
               [(ngModel)]="chosenVehicleId"
               (ngModelChange)="onVehicleSelected($event)"
+              [attr.aria-invalid]="fieldErrors().vehicleId ? 'true' : null"
+              [attr.aria-describedby]="fieldErrors().vehicleId ? 'fuel-vehicle-error' : null"
               required
             >
               <option value="">Select a vehicle</option>
@@ -49,14 +51,43 @@
                 <option [value]="vehicle.id">{{ vehicle.plateNumber }} — {{ vehicle.make }} {{ vehicle.model }}</option>
               }
             </select>
+            @if (fieldErrors().vehicleId; as error) {
+              <span class="form-error" id="fuel-vehicle-error" role="alert">{{ error }}</span>
+            }
           </label>
           <label>
             <span>Quantity (L)</span>
-            <input name="quantityLiters" type="number" min="0.01" step="0.01" [(ngModel)]="form.quantityLiters" required>
+            <input
+              name="quantityLiters"
+              type="number"
+              min="0.01"
+              step="0.01"
+              [(ngModel)]="form.quantityLiters"
+              (ngModelChange)="clearFieldError('quantityLiters')"
+              [attr.aria-invalid]="fieldErrors().quantityLiters ? 'true' : null"
+              [attr.aria-describedby]="fieldErrors().quantityLiters ? 'fuel-quantity-error' : null"
+              required
+            >
+            @if (fieldErrors().quantityLiters; as error) {
+              <span class="form-error" id="fuel-quantity-error" role="alert">{{ error }}</span>
+            }
           </label>
           <label>
             <span>Unit price (ETB)</span>
-            <input name="unitPrice" type="number" min="0" step="0.01" [(ngModel)]="form.unitPrice" required>
+            <input
+              name="unitPrice"
+              type="number"
+              min="0"
+              step="0.01"
+              [(ngModel)]="form.unitPrice"
+              (ngModelChange)="clearFieldError('unitPrice')"
+              [attr.aria-invalid]="fieldErrors().unitPrice ? 'true' : null"
+              [attr.aria-describedby]="fieldErrors().unitPrice ? 'fuel-price-error' : null"
+              required
+            >
+            @if (fieldErrors().unitPrice; as error) {
+              <span class="form-error" id="fuel-price-error" role="alert">{{ error }}</span>
+            }
           </label>
           <label>
             <span>Odometer (km)</span>
@@ -66,8 +97,14 @@
               [min]="selectedVehicle()?.currentMileage ?? 0"
               step="0.1"
               [(ngModel)]="form.odometer"
+              (ngModelChange)="clearFieldError('odometer')"
+              [attr.aria-invalid]="fieldErrors().odometer ? 'true' : null"
+              [attr.aria-describedby]="fieldErrors().odometer ? 'fuel-odometer-error' : null"
               required
             >
+            @if (fieldErrors().odometer; as error) {
+              <span class="form-error" id="fuel-odometer-error" role="alert">{{ error }}</span>
+            }
           </label>
           <label>
             <span>Station <span class="optional">(optional)</span></span>
@@ -101,7 +138,7 @@
   <section class="vehicle-list-section" aria-labelledby="fuel-list-heading">
     <div class="list-heading">
       <h2 id="fuel-list-heading">Fuel records</h2>
-      <form class="search-form" role="search" (ngSubmit)="searchVehicles(); setVehicleFilter(chosenVehicleId)">
+      <form class="search-form" role="search" (ngSubmit)="searchVehicles()">
         <label class="visually-hidden" for="fuel-vehicle-filter">Filter by vehicle</label>
         <input
           id="fuel-vehicle-filter"
@@ -112,9 +149,18 @@
           [ngModel]="vehicleSearchText()"
           (ngModelChange)="vehicleSearchText.set($event)"
         >
-        <button class="secondary-button" type="button" [disabled]="loading()" (click)="searchVehicles()">Find vehicles</button>
+        <button
+          class="secondary-button"
+          type="submit"
+          [disabled]="vehicleChoicesLoading()"
+        >
+          Find vehicles
+        </button>
       </form>
     </div>
+    @if (vehicleSearchError()) {
+      <p class="form-error" role="alert">{{ vehicleSearchError() }}</p>
+    }
 
     @if (vehiclePage()?.items.length) {
       <label class="trip-status-filter">
@@ -136,7 +182,7 @@
     @if (loading() && !fuelPage()) {
       <p class="loading-state" role="status">Loading fuel records…</p>
     } @else if (records().length > 0) {
-      <ul class="vehicle-list" aria-label="Fuel records">
+      <ul class="vehicle-list" aria-label="Fuel records" [attr.aria-busy]="loading()">
         @for (record of records(); track record.id) {
           <li class="vehicle-row">
             <div class="vehicle-identity">

@@ -107,7 +107,172 @@ describe('FuelManagementComponent', () => {
       totalCount: 1,
     });
   });
+
+  it('creates an unassigned fuel record when the vehicle has no active assignment', () => {
+    window.sessionStorage.setItem(
+      'ethiofleet.session',
+      JSON.stringify(sessionWithRoles(['CompanyOwner'])),
+    );
+    const fixture = TestBed.createComponent(FuelManagementComponent);
+    openFuelFormWithVehicle(fixture, http);
+
+    (
+      fixture.nativeElement.querySelector('.vehicle-form-section form') as HTMLFormElement
+    ).dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+
+    http.expectOne('http://api.test/api/v1/vehicles/vehicle-1/assignment').flush(
+      { error: 'No active assignment was found.' },
+      { status: 404, statusText: 'Not Found' },
+    );
+    const create = http.expectOne('http://api.test/api/v1/fuel-records');
+    expect(create.request.body.driverId).toBeNull();
+    create.flush(fuelResponse());
+    http.expectOne('http://api.test/api/v1/fuel-records?page=1&pageSize=20').flush({
+      items: [fuelResponse()],
+      page: 1,
+      pageSize: 20,
+      totalCount: 1,
+    });
+  });
+
+  it('does not create a fuel record when active-assignment lookup fails unexpectedly', () => {
+    window.sessionStorage.setItem(
+      'ethiofleet.session',
+      JSON.stringify(sessionWithRoles(['CompanyOwner'])),
+    );
+    const fixture = TestBed.createComponent(FuelManagementComponent);
+    openFuelFormWithVehicle(fixture, http);
+
+    (
+      fixture.nativeElement.querySelector('.vehicle-form-section form') as HTMLFormElement
+    ).dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+
+    http.expectOne('http://api.test/api/v1/vehicles/vehicle-1/assignment').flush(
+      { error: 'Service unavailable.' },
+      { status: 503, statusText: 'Service Unavailable' },
+    );
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain('Service unavailable.');
+    http.expectNone(
+      (request) => request.method === 'POST' && request.url === 'http://api.test/api/v1/fuel-records',
+    );
+  });
+
+  it('keeps vehicle search submission separate from the selected fuel-record filter', () => {
+    window.sessionStorage.setItem(
+      'ethiofleet.session',
+      JSON.stringify(sessionWithRoles(['CompanyOwner'])),
+    );
+    const fixture = TestBed.createComponent(FuelManagementComponent);
+    openFuelFormWithVehicle(fixture, http);
+
+    (fixture.nativeElement.querySelector('.form-heading .text-button') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    (fixture.nativeElement.querySelector('.search-form') as HTMLFormElement).dispatchEvent(
+      new Event('submit', { bubbles: true, cancelable: true }),
+    );
+
+    http.expectOne('http://api.test/api/v1/vehicles?page=1&pageSize=25').flush({
+      items: [vehicleResponse()],
+      page: 1,
+      pageSize: 25,
+      totalCount: 1,
+    });
+    http.expectNone(
+      'http://api.test/api/v1/fuel-records?page=1&pageSize=20&vehicleId=vehicle-1',
+    );
+  });
+
+  it('announces vehicle-search errors when the fuel form is closed', () => {
+    window.sessionStorage.setItem(
+      'ethiofleet.session',
+      JSON.stringify(sessionWithRoles(['CompanyOwner'])),
+    );
+    const fixture = TestBed.createComponent(FuelManagementComponent);
+    fixture.detectChanges();
+    http.expectOne('http://api.test/api/v1/fuel-records?page=1&pageSize=20').flush({
+      items: [],
+      page: 1,
+      pageSize: 20,
+      totalCount: 0,
+    });
+    fixture.detectChanges();
+    (fixture.nativeElement.querySelector('.search-form button') as HTMLButtonElement).click();
+    http.expectOne('http://api.test/api/v1/vehicles?page=1&pageSize=25').flush(
+      { error: 'Could not load vehicle candidates.' },
+      { status: 503, statusText: 'Service Unavailable' },
+    );
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('.vehicle-list-section > .form-error')).not.toBeNull();
+    expect(fixture.nativeElement.textContent).toContain('Could not load vehicle candidates.');
+  });
+
+  it('associates fuel-entry validation errors with the affected control', () => {
+    window.sessionStorage.setItem(
+      'ethiofleet.session',
+      JSON.stringify(sessionWithRoles(['CompanyOwner'])),
+    );
+    const fixture = TestBed.createComponent(FuelManagementComponent);
+    fixture.detectChanges();
+    http.expectOne('http://api.test/api/v1/fuel-records?page=1&pageSize=20').flush({
+      items: [],
+      page: 1,
+      pageSize: 20,
+      totalCount: 0,
+    });
+    fixture.detectChanges();
+    (fixture.nativeElement.querySelector('.page-header .primary-button') as HTMLButtonElement).click();
+    http.expectOne('http://api.test/api/v1/vehicles?page=1&pageSize=25').flush({
+      items: [vehicleResponse()],
+      page: 1,
+      pageSize: 25,
+      totalCount: 1,
+    });
+    fixture.detectChanges();
+    (
+      fixture.nativeElement.querySelector('.vehicle-form-section form') as HTMLFormElement
+    ).dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    fixture.detectChanges();
+
+    const vehicleField = fixture.nativeElement.querySelector(
+      'select[name="vehicleId"]',
+    ) as HTMLSelectElement;
+    expect(vehicleField.getAttribute('aria-invalid')).toBe('true');
+    expect(vehicleField.getAttribute('aria-describedby')).toBe('fuel-vehicle-error');
+    expect(fixture.nativeElement.querySelector('#fuel-vehicle-error').textContent).toContain(
+      'Please select a vehicle',
+    );
+  });
 });
+
+function openFuelFormWithVehicle(
+  fixture: ComponentFixture<FuelManagementComponent>,
+  http: HttpTestingController,
+): void {
+  fixture.detectChanges();
+  http.expectOne('http://api.test/api/v1/fuel-records?page=1&pageSize=20').flush({
+    items: [],
+    page: 1,
+    pageSize: 20,
+    totalCount: 0,
+  });
+  fixture.detectChanges();
+  (fixture.nativeElement.querySelector('.page-header .primary-button') as HTMLButtonElement).click();
+  http.expectOne('http://api.test/api/v1/vehicles?page=1&pageSize=25').flush({
+    items: [vehicleResponse()],
+    page: 1,
+    pageSize: 25,
+    totalCount: 1,
+  });
+  fixture.detectChanges();
+  fixture.debugElement
+    .query(By.css('select[name="vehicleId"]'))
+    .injector.get(NgModel)
+    .viewToModelUpdate('vehicle-1');
+  fixture.detectChanges();
+}
 
 function sessionWithRoles(roles: string[]) {
   return {
