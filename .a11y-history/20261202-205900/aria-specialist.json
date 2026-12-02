@@ -1,0 +1,33 @@
+{
+  "skill": "aria-specialist",
+  "scope": [
+    "frontend/ethiofleet/src/app/features/fuel/fuel-management.component.html",
+    "frontend/ethiofleet/src/app/features/fuel/fuel-management.component.ts",
+    "frontend/ethiofleet/src/app/features/fuel/fuel-management.component.spec.ts"
+  ],
+  "findings": [
+    {
+      "rule": "ARIA-STATUS-BUSY",
+      "wcag": "4.1.3 AA",
+      "severity": "moderate",
+      "location": "frontend/ethiofleet/src/app/features/fuel/fuel-management.component.html:1,137",
+      "summary": "The loading status is inside the busy main subtree, so assistive technology may defer announcing it until loading ends, after the status has been removed.",
+      "fix": "Apply aria-busy to the changing records container and keep the role=\"status\" loading message outside that busy subtree, or ensure the message remains until aria-busy becomes false.",
+      "evidence": "<main [attr.aria-busy]=\"loading()\"> … <p role=\"status\">Loading fuel records…</p>"
+    },
+    {
+      "rule": "ARIA-ERROR-ANNOUNCEMENT",
+      "wcag": "4.1.3 AA",
+      "severity": "moderate",
+      "location": "frontend/ethiofleet/src/app/features/fuel/fuel-management.component.ts:194-197",
+      "summary": "Every active-assignment lookup error is treated as no assignment, so non-404 failures are neither surfaced nor announced and record creation proceeds.",
+      "fix": "Keep 404 as the no-assignment case; for other statuses, set formError using getApiMessage(...), do not call executeCreate, and reset saving because no finalize currently covers this request. The existing conditional role=\"alert\" in the template will announce the error; test both branches.",
+      "evidence": "error: () => this.executeCreate(vehicle.id, null)"
+    }
+  ],
+  "passed": [],
+  "notes": [
+    "Pre-change findings. aria-busy now applies only to the changing records list, outside the initial loading status.",
+    "A 404 still creates an unassigned fuel record; other assignment lookup failures restore saving state, announce the error, and do not create a record. Both outcomes are covered by component tests."
+  ]
+}
