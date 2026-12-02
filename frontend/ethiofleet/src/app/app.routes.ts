@@ -9,6 +9,7 @@ import { TripManagementComponent } from './features/trips/trip-management.compon
 import { VehicleManagementComponent } from './features/vehicles/vehicle-management.component';
 import { FuelManagementComponent } from './features/fuel/fuel-management.component';
 import { MaintenanceManagementComponent } from './features/maintenance/maintenance-management.component';
+import { VehicleDocumentsComponent } from './features/documents/vehicle-documents.component';
 
 export const routes: Routes = [
   { path: 'login', component: LoginComponent, canActivate: [guestGuard] },
@@ -24,6 +25,7 @@ export const routes: Routes = [
       { path: 'trips', component: TripManagementComponent },
       { path: 'fuel', component: FuelManagementComponent },
       { path: 'maintenance', component: MaintenanceManagementComponent },
+      { path: 'documents', component: VehicleDocumentsComponent },
       { path: '', pathMatch: 'full', redirectTo: 'dashboard' },
     ],
   },
