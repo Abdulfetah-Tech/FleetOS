@@ -1,0 +1,216 @@
+<main class="vehicle-main">
+  <header class="page-header">
+    <div>
+      <h1>Inspections</h1>
+      <p>Pre-trip and periodic safety checklists for the current organization</p>
+    </div>
+    <button class="primary-button" type="button" [disabled]="loading()" (click)="beginCreate()">
+      Start inspection
+    </button>
+  </header>
+
+  @if (noticeMessage()) {
+    <p class="success-message" role="status">{{ noticeMessage() }}</p>
+  }
+  @if (errorMessage()) {
+    <section class="load-error" role="alert">
+      <p>{{ errorMessage() }}</p>
+      <button type="button" (click)="loadInspections()" [disabled]="loading()">Try again</button>
+    </section>
+  }
+
+  @if (formOpen()) {
+    <section class="vehicle-form-section" aria-labelledby="inspection-form-heading">
+      <div class="form-heading">
+        <h2 id="inspection-form-heading">Start vehicle inspection</h2>
+        <button class="text-button" type="button" [disabled]="saving()" (click)="closeForm()">Cancel</button>
+      </div>
+      @if (formError()) {
+        <p class="form-error" role="alert">{{ formError() }}</p>
+      }
+      <form (ngSubmit)="submitInspection()">
+        <div class="form-grid">
+          <label>
+            <span>Vehicle</span>
+            <select
+              name="vehicleId"
+              [ngModel]="form.vehicleId"
+              (ngModelChange)="onVehicleSelected($event)"
+              [attr.aria-invalid]="fieldErrors().vehicleId ? 'true' : null"
+              [attr.aria-describedby]="fieldErrors().vehicleId ? 'insp-vehicle-error' : null"
+              required
+            >
+              <option value="">Select a vehicle</option>
+              @for (vehicle of vehiclePage()?.items; track vehicle.id) {
+                <option [value]="vehicle.id">{{ vehicle.plateNumber }} — {{ vehicle.make }} {{ vehicle.model }}</option>
+              }
+            </select>
+            @if (fieldErrors().vehicleId; as error) {
+              <span class="form-error" id="insp-vehicle-error" role="alert">{{ error }}</span>
+            }
+          </label>
+          <label>
+            <span>Odometer (km)</span>
+            <input
+              name="odometer"
+              type="number"
+              [min]="selectedVehicle()?.currentMileage ?? 0"
+              step="0.1"
+              [(ngModel)]="form.odometer"
+              (ngModelChange)="clearFieldError('odometer')"
+              [attr.aria-invalid]="fieldErrors().odometer ? 'true' : null"
+              [attr.aria-describedby]="fieldErrors().odometer ? 'insp-odometer-error' : null"
+              required
+            >
+            @if (fieldErrors().odometer; as error) {
+              <span class="form-error" id="insp-odometer-error" role="alert">{{ error }}</span>
+            }
+          </label>
+          <label>
+            <span>Checklist version</span>
+            <input
+              name="checklistVersion"
+              type="text"
+              [(ngModel)]="form.checklistVersion"
+              (ngModelChange)="clearFieldError('checklistVersion')"
+              [attr.aria-invalid]="fieldErrors().checklistVersion ? 'true' : null"
+              [attr.aria-describedby]="fieldErrors().checklistVersion ? 'insp-version-error' : null"
+              required
+            >
+            @if (fieldErrors().checklistVersion; as error) {
+              <span class="form-error" id="insp-version-error" role="alert">{{ error }}</span>
+            }
+          </label>
+          <label class="full-span">
+            <span>Notes (optional)</span>
+            <input name="notes" type="text" [(ngModel)]="form.notes" placeholder="Pre-trip inspection notes">
+          </label>
+        </div>
+        <div class="form-actions">
+          <button class="primary-button" type="submit" [disabled]="saving()">
+            {{ saving() ? 'Starting…' : 'Create inspection' }}
+          </button>
+        </div>
+      </form>
+    </section>
+  }
+
+  @if (completingInspection(); as target) {
+    <section class="vehicle-form-section" aria-labelledby="complete-inspection-heading">
+      <div class="form-heading">
+        <h2 id="complete-inspection-heading">Complete inspection — {{ target.vehiclePlateNumber }}</h2>
+        <button class="text-button" type="button" [disabled]="completing()" (click)="cancelComplete()">Cancel</button>
+      </div>
+      @if (completeError()) {
+        <p class="form-error" role="alert">{{ completeError() }}</p>
+      }
+      <form (ngSubmit)="submitCompletion()">
+        <div class="vehicle-table-wrap">
+          <table class="vehicle-table">
+            <thead>
+              <tr>
+                <th scope="col">Checklist item</th>
+                <th scope="col">Critical</th>
+                <th scope="col">Result</th>
+                <th scope="col">Notes</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (item of responseDrafts; track item.key) {
+                <tr>
+                  <td>{{ item.label }}</td>
+                  <td>{{ item.isCritical ? 'Yes' : 'No' }}</td>
+                  <td>
+                    <select [name]="'result-' + item.key" [(ngModel)]="item.result">
+                      @for (opt of results; track opt.value) {
+                        <option [ngValue]="opt.value">{{ opt.label }}</option>
+                      }
+                    </select>
+                  </td>
+                  <td>
+                    <input [name]="'notes-' + item.key" type="text" [(ngModel)]="item.notes" placeholder="Optional note">
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        <div class="form-actions">
+          <button class="primary-button" type="submit" [disabled]="completing()">
+            {{ completing() ? 'Submitting…' : 'Complete inspection' }}
+          </button>
+        </div>
+      </form>
+    </section>
+  }
+
+  <section class="toolbar" aria-label="Filter inspections">
+    <label>
+      <span>Filter by vehicle</span>
+      <select
+        [ngModel]="filterVehicleId()"
+        (ngModelChange)="filterVehicleId.set($event); applyFilter()"
+      >
+        <option value="">All vehicles</option>
+        @for (vehicle of vehiclePage()?.items; track vehicle.id) {
+          <option [value]="vehicle.id">{{ vehicle.plateNumber }}</option>
+        }
+      </select>
+    </label>
+  </section>
+
+  @if (loading() && !inspectionPage()) {
+    <p class="loading-message">Loading inspections…</p>
+  } @else if (inspections().length === 0) {
+    <section class="empty-state">
+      <h2>No inspections found</h2>
+      <p>Start a vehicle inspection to record safety checklist results.</p>
+    </section>
+  } @else {
+    <div class="vehicle-table-wrap">
+      <table class="vehicle-table">
+        <thead>
+          <tr>
+            <th scope="col">Vehicle</th>
+            <th scope="col">Checklist</th>
+            <th scope="col">Odometer</th>
+            <th scope="col">Inspected at</th>
+            <th scope="col">Status</th>
+            <th scope="col">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (item of inspections(); track item.id) {
+            <tr>
+              <td><strong>{{ item.vehiclePlateNumber }}</strong></td>
+              <td>{{ item.checklistVersion }} ({{ item.checklistItems.length }} items)</td>
+              <td>{{ item.odometer }} km</td>
+              <td>{{ formatDate(item.inspectedAt) }}</td>
+              <td>
+                <span class="status-badge" [attr.data-status]="item.status">
+                  {{ statusLabel(item.status) }}
+                </span>
+                @if (item.requiresVehicleOutOfService) {
+                  <span class="status-badge" data-status="3">Out of service</span>
+                }
+              </td>
+              <td>
+                @if (item.status === InspectionStatus.InProgress) {
+                  <button class="text-button" type="button" (click)="beginComplete(item)">Complete</button>
+                } @else {
+                  <span>{{ formatDate(item.completedAt) }}</span>
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+
+    <nav class="pagination" aria-label="Inspections pagination">
+      <button type="button" [disabled]="page() <= 1 || loading()" (click)="previousPage()">Previous</button>
+      <span>Page {{ page() }} of {{ totalPages() }}</span>
+      <button type="button" [disabled]="page() >= totalPages() || loading()" (click)="nextPage()">Next</button>
+    </nav>
+  }
+</main>

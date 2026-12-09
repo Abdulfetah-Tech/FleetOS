@@ -22,6 +22,10 @@ export class FleetWorkspaceComponent {
     return this.auth.currentSession()?.user.email ?? '';
   }
 
+  protected get isCompanyOwner(): boolean {
+    return this.auth.isCompanyOwner();
+  }
+
   protected signOut(): void {
     if (this.signingOut()) {
       return;

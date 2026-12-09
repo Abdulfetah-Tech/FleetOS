@@ -1,0 +1,267 @@
+<main class="vehicle-main">
+  <header class="page-header">
+    <div>
+      <h1>Incidents</h1>
+      <p>Safety, accident, and mechanical incident log for the current organization</p>
+    </div>
+    @if (isCompanyOwner()) {
+      <button class="primary-button" type="button" [disabled]="loading()" (click)="beginCreate()">
+        Report incident
+      </button>
+    }
+  </header>
+
+  @if (noticeMessage()) {
+    <p class="success-message" role="status">{{ noticeMessage() }}</p>
+  }
+  @if (errorMessage()) {
+    <section class="load-error" role="alert">
+      <p>{{ errorMessage() }}</p>
+      <button type="button" (click)="loadIncidents()" [disabled]="loading()">Try again</button>
+    </section>
+  }
+
+  @if (formOpen()) {
+    <section class="vehicle-form-section" aria-labelledby="incident-form-heading">
+      <div class="form-heading">
+        <h2 id="incident-form-heading">Report an incident</h2>
+        <button class="text-button" type="button" [disabled]="saving()" (click)="closeForm()">Cancel</button>
+      </div>
+      @if (formError()) {
+        <p class="form-error" role="alert">{{ formError() }}</p>
+      }
+      <form (ngSubmit)="submitIncident()">
+        <div class="form-grid">
+          <label>
+            <span>Vehicle</span>
+            <select
+              name="vehicleId"
+              [(ngModel)]="form.vehicleId"
+              (ngModelChange)="clearFieldError('vehicleId')"
+              [attr.aria-invalid]="fieldErrors().vehicleId ? 'true' : null"
+              [attr.aria-describedby]="fieldErrors().vehicleId ? 'inc-vehicle-error' : null"
+              required
+            >
+              <option value="">Select a vehicle</option>
+              @for (vehicle of vehiclePage()?.items; track vehicle.id) {
+                <option [value]="vehicle.id">{{ vehicle.plateNumber }} — {{ vehicle.make }} {{ vehicle.model }}</option>
+              }
+            </select>
+            @if (fieldErrors().vehicleId; as error) {
+              <span class="form-error" id="inc-vehicle-error" role="alert">{{ error }}</span>
+            }
+          </label>
+          <label>
+            <span>Driver (optional)</span>
+            <select name="driverId" [(ngModel)]="form.driverId">
+              <option value="">Unassigned / none</option>
+              @for (driver of driverPage()?.items; track driver.id) {
+                <option [value]="driver.id">{{ driver.fullName }}</option>
+              }
+            </select>
+          </label>
+          <label>
+            <span>Type</span>
+            <select name="type" [(ngModel)]="form.type">
+              @for (opt of incidentTypes; track opt.value) {
+                <option [ngValue]="opt.value">{{ opt.label }}</option>
+              }
+            </select>
+          </label>
+          <label>
+            <span>Severity</span>
+            <select name="severity" [(ngModel)]="form.severity">
+              @for (opt of incidentSeverities; track opt.value) {
+                <option [ngValue]="opt.value">{{ opt.label }}</option>
+              }
+            </select>
+          </label>
+          <label>
+            <span>Occurred at</span>
+            <input name="occurredAt" type="datetime-local" [(ngModel)]="form.occurredAt" required>
+          </label>
+          <label>
+            <span>Location</span>
+            <input
+              name="location"
+              type="text"
+              [(ngModel)]="form.location"
+              (ngModelChange)="clearFieldError('location')"
+              [attr.aria-invalid]="fieldErrors().location ? 'true' : null"
+              [attr.aria-describedby]="fieldErrors().location ? 'inc-location-error' : null"
+              placeholder="e.g. Addis Ababa — Bole Road"
+              required
+            >
+            @if (fieldErrors().location; as error) {
+              <span class="form-error" id="inc-location-error" role="alert">{{ error }}</span>
+            }
+          </label>
+          <label>
+            <span>Estimated cost ({{ form.currencyCode }})</span>
+            <input name="estimatedCost" type="number" min="0" step="0.01" [(ngModel)]="form.estimatedCost">
+          </label>
+          <label class="full-span">
+            <span>Description</span>
+            <input
+              name="description"
+              type="text"
+              [(ngModel)]="form.description"
+              (ngModelChange)="clearFieldError('description')"
+              [attr.aria-invalid]="fieldErrors().description ? 'true' : null"
+              [attr.aria-describedby]="fieldErrors().description ? 'inc-desc-error' : null"
+              placeholder="Describe what happened"
+              required
+            >
+            @if (fieldErrors().description; as error) {
+              <span class="form-error" id="inc-desc-error" role="alert">{{ error }}</span>
+            }
+          </label>
+        </div>
+        <div class="form-actions">
+          <button class="primary-button" type="submit" [disabled]="saving()">
+            {{ saving() ? 'Submitting…' : 'Submit incident' }}
+          </button>
+        </div>
+      </form>
+    </section>
+  }
+
+  @if (editingIncident(); as target) {
+    <section class="vehicle-form-section" aria-labelledby="incident-status-heading">
+      <div class="form-heading">
+        <h2 id="incident-status-heading">Update incident status — {{ target.vehiclePlateNumber }}</h2>
+        <button class="text-button" type="button" [disabled]="updatingStatus()" (click)="cancelStatusUpdate()">Cancel</button>
+      </div>
+      @if (statusError()) {
+        <p class="form-error" role="alert">{{ statusError() }}</p>
+      }
+      <form (ngSubmit)="submitStatusUpdate()">
+        <div class="form-grid">
+          <label>
+            <span>Next status</span>
+            <select name="nextStatus" [(ngModel)]="statusForm.status">
+              @for (opt of incidentStatuses; track opt.value) {
+                <option [ngValue]="opt.value">{{ opt.label }}</option>
+              }
+            </select>
+          </label>
+          <label>
+            <span>Actual cost ({{ target.currencyCode }})</span>
+            <input name="actualCost" type="number" min="0" step="0.01" [(ngModel)]="statusForm.actualCost">
+          </label>
+          <label class="full-span">
+            <span>Resolution notes (required to resolve or close)</span>
+            <input
+              name="resolutionNotes"
+              type="text"
+              [(ngModel)]="statusForm.resolutionNotes"
+              placeholder="Summary of repair, claim, or resolution"
+            >
+          </label>
+        </div>
+        <div class="form-actions">
+          <button class="primary-button" type="submit" [disabled]="updatingStatus()">
+            {{ updatingStatus() ? 'Updating…' : 'Save status' }}
+          </button>
+        </div>
+      </form>
+    </section>
+  }
+
+  <section class="toolbar" aria-label="Filter incidents">
+    <label>
+      <span>Vehicle</span>
+      <select [ngModel]="filterVehicleId()" (ngModelChange)="filterVehicleId.set($event); applyFilter()">
+        <option value="">All vehicles</option>
+        @for (vehicle of vehiclePage()?.items; track vehicle.id) {
+          <option [value]="vehicle.id">{{ vehicle.plateNumber }}</option>
+        }
+      </select>
+    </label>
+    <label>
+      <span>Status</span>
+      <select [ngModel]="filterStatus()" (ngModelChange)="filterStatus.set($event); applyFilter()">
+        <option value="">All statuses</option>
+        @for (opt of incidentStatuses; track opt.value) {
+          <option [ngValue]="opt.value">{{ opt.label }}</option>
+        }
+      </select>
+    </label>
+  </section>
+
+  @if (loading() && !incidentPage()) {
+    <p class="loading-message">Loading incidents…</p>
+  } @else if (incidents().length === 0) {
+    <section class="empty-state">
+      <h2>No incidents found</h2>
+      <p>No incident records match the current filter.</p>
+    </section>
+  } @else {
+    <div class="vehicle-table-wrap">
+      <table class="vehicle-table">
+        <thead>
+          <tr>
+            <th scope="col">Vehicle</th>
+            <th scope="col">Type / Severity</th>
+            <th scope="col">Location</th>
+            <th scope="col">Occurred at</th>
+            <th scope="col">Cost</th>
+            <th scope="col">Status</th>
+            @if (isCompanyOwner()) {
+              <th scope="col">Actions</th>
+            }
+          </tr>
+        </thead>
+        <tbody>
+          @for (item of incidents(); track item.id) {
+            <tr>
+              <td>
+                <strong>{{ item.vehiclePlateNumber }}</strong>
+                @if (item.driverName) {
+                  <div>{{ item.driverName }}</div>
+                }
+              </td>
+              <td>{{ typeLabel(item.type) }} · {{ severityLabel(item.severity) }}</td>
+              <td>
+                <div>{{ item.location }}</div>
+                <small>{{ item.description }}</small>
+              </td>
+              <td>{{ formatDate(item.occurredAt) }}</td>
+              <td>
+                @if (item.actualCost !== null) {
+                  {{ item.actualCost }} {{ item.currencyCode }}
+                } @else if (item.estimatedCost !== null) {
+                  ~{{ item.estimatedCost }} {{ item.currencyCode }}
+                } @else {
+                  —
+                }
+              </td>
+              <td>
+                <span class="status-badge" [attr.data-status]="item.status">
+                  {{ statusLabel(item.status) }}
+                </span>
+              </td>
+              @if (isCompanyOwner()) {
+                <td>
+                  @if (item.status !== IncidentStatus.Resolved && item.status !== IncidentStatus.Closed) {
+                    <button class="text-button" type="button" (click)="beginStatusUpdate(item)">
+                      Update status
+                    </button>
+                  } @else {
+                    <span>Resolved</span>
+                  }
+                </td>
+              }
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+
+    <nav class="pagination" aria-label="Incidents pagination">
+      <button type="button" [disabled]="page() <= 1 || loading()" (click)="previousPage()">Previous</button>
+      <span>Page {{ page() }} of {{ totalPages() }}</span>
+      <button type="button" [disabled]="page() >= totalPages() || loading()" (click)="nextPage()">Next</button>
+    </nav>
+  }
+</main>

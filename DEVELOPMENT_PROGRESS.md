@@ -111,8 +111,9 @@ Configure an email provider and verify browser login against the real API with a
 
 - Shared pagination boundary unit tests pass, including the maximum page value.
 - Angular production build passes; the initial JavaScript bundle exceeds the 500 kB warning budget.
+- Trip lifecycle integration coverage verifies tenant-scoped create/start/complete, cross-tenant get/cancel protection, completed-trip filtering, and vehicle odometer advancement.
 - Vehicle tenant-isolation coverage verifies trusted tenant stamping, list isolation, cross-tenant not-found behavior, and protected deletion. Driver integration coverage verifies tenant separation, owner-only mutations, search limits, and Problem Details responses.
-- Backend test suite: 91 passed. Angular tests: 23 passed across 11 files. API build: zero warnings and errors.
+- Backend test suite: 92 passed. Angular tests: 47 passed across 16 files. API build: zero warnings and errors.
 - Fuel component tests: 7 passed, covering role-based controls, creation, assignment lookup outcomes, search submission, and associated field errors. The production build completes; its initial bundle is above the 500 kB warning budget.
 - Maintenance component tests: 7 passed, covering mileage defaults and limits, schedule trigger validation, completion focus behavior, role-based controls, independent loading, and vehicle retry errors. The production build completes with an initial bundle of 584.49 kB against the 500 kB warning budget.
 - Vehicle document service and component tests: 8 passed, covering paginated retrieval, multipart upload, download/archive endpoints, owner-only controls, expiry validation, focus, and file-size limits. The full Angular suite passes 47 tests; production build completes with an initial bundle of 619.50 kB against the 500 kB warning budget.
@@ -125,4 +126,4 @@ Configure an email provider and verify browser login against the real API with a
 
 ### Next
 
-Continue Phase 4 with trip delivery evidence; verify maintenance and vehicle documents against the authenticated live API.
+Continue Phase 4 by verifying maintenance and vehicle documents against the authenticated live API. SMTP configuration and a confirmed live account remain prerequisites for browser acceptance.
