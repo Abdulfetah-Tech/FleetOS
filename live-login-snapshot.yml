@@ -1,0 +1,40 @@
+- generic [ref=e28]:
+  - complementary [ref=e29]:
+    - link "EthioFleet OS" [ref=e30] [cursor=pointer]:
+      - /url: /dashboard
+    - navigation "Primary navigation" [ref=e31]:
+      - link "Dashboard" [ref=e32] [cursor=pointer]:
+        - /url: /dashboard
+      - link "Vehicles" [ref=e36] [cursor=pointer]:
+        - /url: /vehicles
+      - link "Drivers" [ref=e40] [cursor=pointer]:
+        - /url: /drivers
+      - link "Trips" [ref=e45] [cursor=pointer]:
+        - /url: /trips
+      - link "Fuel" [ref=e51] [cursor=pointer]:
+        - /url: /fuel
+      - link "Maintenance" [active] [ref=e56] [cursor=pointer]:
+        - /url: /maintenance
+    - generic [ref=e60]:
+      - generic [ref=e61]:
+        - generic [ref=e62]: Signed in as
+        - strong [ref=e63]: abdulfetahsultan3@gmail.com
+      - generic [ref=e64]:
+        - button "Switch to dark theme" [ref=e65] [cursor=pointer]: Dark mode
+        - button "Sign out" [ref=e66] [cursor=pointer]
+  - main [ref=e68]:
+    - generic [ref=e69]:
+      - generic [ref=e70]:
+        - heading "Maintenance" [level=1] [ref=e71]
+        - paragraph [ref=e72]: Service history, labor & parts costs in ETB, and preventive schedules
+      - generic [ref=e73]:
+        - button "Log maintenance" [ref=e74] [cursor=pointer]
+        - button "New schedule" [ref=e75] [cursor=pointer]
+    - tablist "Maintenance views" [ref=e76]:
+      - tab "Records (0)" [selected] [ref=e77]
+      - tab "Schedules (0)" [ref=e78]
+    - generic [ref=e80]:
+      - text: Filter by vehicle
+      - combobox "Filter by vehicle" [ref=e81]:
+        - option "All vehicles" [selected]
+    - paragraph [ref=e82]: No maintenance records found.

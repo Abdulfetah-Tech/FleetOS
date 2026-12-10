@@ -1,4 +1,47 @@
 services:
+  api:
+    build:
+      context: .
+      dockerfile: backend/EthioFleet.Api/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      ASPNETCORE_URLS: http://+:8080
+      ConnectionStrings__DefaultConnection: Host=postgres;Port=5432;Database=${POSTGRES_DB:-ethiofleet};Username=${POSTGRES_USER:-ethiofleet};Password=${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      ConnectionStrings__Redis: redis:6379
+      Authentication__Jwt__SigningKey: ${Authentication__Jwt__SigningKey:?Set Authentication__Jwt__SigningKey in .env}
+      Smtp__Server: ${SMTP_SERVER:-}
+      Smtp__Port: ${SMTP_PORT:-587}
+      Smtp__SenderName: ${SMTP_SENDER_NAME:-EthioFleet}
+      Smtp__SenderEmail: ${SMTP_SENDER_EMAIL:-}
+      Smtp__Username: ${SMTP_USERNAME:-}
+      Smtp__Password: ${SMTP_PASSWORD:-}
+      Cors__AllowedOrigins__0: http://localhost:4200
+      Cors__AllowedOrigins__1: https://localhost:4200
+    ports:
+      - "127.0.0.1:${API_PORT:-5062}:8080"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/health/live"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 20s
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
   postgres:
     image: postgres:16-alpine
     restart: unless-stopped

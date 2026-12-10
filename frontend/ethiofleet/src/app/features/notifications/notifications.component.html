@@ -1,0 +1,94 @@
+<main class="vehicle-main">
+  <header class="page-header">
+    <div>
+      <h1>Notifications</h1>
+      <p>Automated maintenance and document expiry alerts ({{ unreadCount() }} unread)</p>
+    </div>
+    <button class="secondary-button" type="button" [disabled]="loading()" (click)="loadNotifications()">
+      Refresh
+    </button>
+  </header>
+
+  <section class="toolbar" aria-label="Notification filters">
+    <label>
+      <input
+        type="checkbox"
+        [ngModel]="unreadOnly()"
+        (ngModelChange)="toggleUnreadOnly($event)"
+      >
+      <span>Unread only</span>
+    </label>
+  </section>
+
+  @if (actionError()) {
+    <p class="form-error" role="alert">{{ actionError() }}</p>
+  }
+  @if (errorMessage()) {
+    <section class="load-error" role="alert">
+      <p>{{ errorMessage() }}</p>
+      <button type="button" (click)="loadNotifications()" [disabled]="loading()">Try again</button>
+    </section>
+  }
+
+  @if (loading() && !notificationPage()) {
+    <p class="loading-message">Loading notifications…</p>
+  } @else if (items().length === 0) {
+    <section class="empty-state">
+      <h2>No notifications</h2>
+      <p>{{ unreadOnly() ? 'You have no unread alerts.' : 'No alerts have been generated yet.' }}</p>
+    </section>
+  } @else {
+    <div class="vehicle-table-wrap">
+      <table class="vehicle-table">
+        <thead>
+          <tr>
+            <th scope="col">Severity</th>
+            <th scope="col">Type</th>
+            <th scope="col">Message</th>
+            <th scope="col">Created</th>
+            <th scope="col">Status</th>
+            <th scope="col">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (item of items(); track item.id) {
+            <tr>
+              <td>
+                <span class="status-badge" [attr.data-status]="item.severity">
+                  {{ severityLabel(item.severity) }}
+                </span>
+              </td>
+              <td>{{ typeLabel(item.type) }}</td>
+              <td>
+                <strong>{{ item.title }}</strong>
+                <div>{{ item.message }}</div>
+              </td>
+              <td>{{ formatDate(item.createdAt) }}</td>
+              <td>{{ item.isRead ? 'Read' : 'Unread' }}</td>
+              <td>
+                @if (!item.isRead) {
+                  <button
+                    class="text-button"
+                    type="button"
+                    [disabled]="markingId() === item.id"
+                    (click)="markRead(item)"
+                  >
+                    {{ markingId() === item.id ? 'Marking…' : 'Mark read' }}
+                  </button>
+                } @else {
+                  <span>—</span>
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+
+    <nav class="pagination" aria-label="Notifications pagination">
+      <button type="button" [disabled]="page() <= 1 || loading()" (click)="previousPage()">Previous</button>
+      <span>Page {{ page() }} of {{ totalPages() }}</span>
+      <button type="button" [disabled]="page() >= totalPages() || loading()" (click)="nextPage()">Next</button>
+    </nav>
+  }
+</main>

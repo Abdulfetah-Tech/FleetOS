@@ -1,0 +1,72 @@
+- generic [ref=e108]:
+  - complementary [ref=e109]:
+    - link "EthioFleet OS" [ref=e110] [cursor=pointer]:
+      - /url: /dashboard
+    - navigation "Primary navigation" [ref=e111]:
+      - link "Dashboard" [ref=e112] [cursor=pointer]:
+        - /url: /dashboard
+      - link "Vehicles" [ref=e116] [cursor=pointer]:
+        - /url: /vehicles
+      - link "Drivers" [ref=e120] [cursor=pointer]:
+        - /url: /drivers
+      - link "Trips" [ref=e125] [cursor=pointer]:
+        - /url: /trips
+      - link "Fuel" [ref=e131] [cursor=pointer]:
+        - /url: /fuel
+      - link "Maintenance" [ref=e136] [cursor=pointer]:
+        - /url: /maintenance
+    - generic [ref=e140]:
+      - generic [ref=e141]:
+        - generic [ref=e142]: Signed in as
+        - strong [ref=e143]: live.acceptance@example.test
+      - generic [ref=e144]:
+        - button "Switch to dark theme" [ref=e145] [cursor=pointer]: Dark mode
+        - button "Sign out" [ref=e146] [cursor=pointer]
+  - main [ref=e148]:
+    - generic [ref=e149]:
+      - generic [ref=e150]:
+        - heading "Fleet overview" [level=1] [ref=e151]
+        - paragraph [ref=e152]: As of Dec 1, 2026
+      - button "Refresh" [ref=e153] [cursor=pointer]
+    - generic [ref=e157]:
+      - generic [ref=e159]:
+        - heading "No due maintenance or expiring documents" [level=2] [ref=e160]
+        - paragraph [ref=e161]: No overdue maintenance or documents expiring within 30 days.
+      - region "Fleet status" [ref=e162]:
+        - heading "Fleet status" [level=2] [ref=e163]
+        - generic [ref=e164]:
+          - generic [ref=e165]:
+            - strong [ref=e166]: "0"
+            - generic [ref=e167]: Total vehicles
+          - generic [ref=e168]:
+            - strong [ref=e169]: "0"
+            - generic [ref=e170]: Active
+          - generic [ref=e171]:
+            - strong [ref=e172]: "0"
+            - generic [ref=e173]: Available
+          - generic [ref=e174]:
+            - strong [ref=e175]: "0"
+            - generic [ref=e176]: In maintenance
+          - generic [ref=e177]:
+            - strong [ref=e178]: "0"
+            - generic [ref=e179]: Trips today
+      - paragraph [ref=e180]: No vehicles are recorded for this organization yet. Fleet totals will appear here when records are available.
+      - generic [ref=e181]:
+        - region "Maintenance due" [ref=e182]:
+          - heading "Maintenance due" [level=2] [ref=e183]
+          - paragraph [ref=e184]: No overdue maintenance schedules.
+          - heading "Documents expiring" [level=2] [ref=e185]
+          - paragraph [ref=e186]: No vehicle documents expire within 30 days.
+        - complementary [ref=e187]:
+          - region "Monthly operating costs" [ref=e188]:
+            - heading "Monthly operating costs" [level=2] [ref=e189]
+            - paragraph [ref=e190]: No fuel or maintenance costs are recorded for this month.
+          - region "Operations" [ref=e191]:
+            - heading "Operations" [level=2] [ref=e192]
+            - generic [ref=e193]:
+              - generic [ref=e194]:
+                - term [ref=e195]: Active drivers
+                - definition [ref=e196]: 0 / 0
+              - generic [ref=e197]:
+                - term [ref=e198]: Open incidents
+                - definition [ref=e199]: "0"

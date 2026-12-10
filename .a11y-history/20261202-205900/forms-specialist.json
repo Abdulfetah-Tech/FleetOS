@@ -1,0 +1,46 @@
+{
+  "skill": "forms-specialist",
+  "scope": [
+    "frontend/ethiofleet/src/app/features/fuel/fuel-management.component.html",
+    "frontend/ethiofleet/src/app/features/fuel/fuel-management.component.ts",
+    "frontend/ethiofleet/src/app/features/fuel/fuel-management.component.spec.ts"
+  ],
+  "findings": [
+    {
+      "rule": "FORM-ERROR-ASSOCIATION",
+      "wcag": "3.3.1 A",
+      "severity": "moderate",
+      "location": "frontend/ethiofleet/src/app/features/fuel/fuel-management.component.html:31",
+      "summary": "Fuel-form errors are announced as a form-level alert but are not associated with the affected controls or reflected in their invalid state.",
+      "fix": "For field-specific errors, render visible messages with IDs beside the relevant controls; bind each control's aria-describedby to its error ID and aria-invalid to the error state, clearing both when corrected. Keep server-level errors as a form alert.",
+      "evidence": "The formError alert has no field association; the quantity, unit price, and odometer checks are in fuel-management.component.ts:178-187."
+    },
+    {
+      "rule": "FORM-KEYBOARD-SUBMIT",
+      "wcag": "2.1.1 A",
+      "severity": "moderate",
+      "location": "frontend/ethiofleet/src/app/features/fuel/fuel-management.component.html:104",
+      "summary": "Pressing Enter in vehicle search submits a different action than activating its button and can unexpectedly reset the fuel-record filter.",
+      "fix": "Make Find vehicles a submit button and have the form's (ngSubmit) call only searchVehicles(); remove setVehicleFilter(chosenVehicleId) from this search submission, since chosenVehicleId belongs to the fuel-entry form.",
+      "evidence": "The form submit handler calls searchVehicles() and setVehicleFilter(chosenVehicleId), while the type=\"button\" click handler calls only searchVehicles()."
+    },
+    {
+      "rule": "FORM-SEARCH-ERROR",
+      "wcag": "4.1.3 AA",
+      "severity": "moderate",
+      "location": "frontend/ethiofleet/src/app/features/fuel/fuel-management.component.html:30",
+      "summary": "A vehicle-search failure is hidden when the fuel-entry form is closed, leaving users without feedback for the search action.",
+      "fix": "Use a separate vehicle-search error state and render its visible message near the search form with role=\"alert\" or an appropriate live region, regardless of whether fuel entry is open.",
+      "evidence": "searchVehicles() sets formError on failure, but this alert is rendered only inside @if (formOpen())."
+    }
+  ],
+  "passed": [
+    "Fuel-entry controls have programmatically associated labels via wrapping label elements.",
+    "Required fuel-entry controls use the native required attribute; numeric controls include min and step constraints.",
+    "The vehicle-search field has a label associated through for/id."
+  ],
+  "notes": [
+    "Pre-change findings. Field-specific validation now has error text referenced by aria-describedby and aria-invalid; unexpected assignment failures remain form-level alerts.",
+    "The vehicle-search submit, separate error state, and associated control errors are covered by focused component tests."
+  ]
+}

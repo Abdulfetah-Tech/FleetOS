@@ -1,9 +1,11 @@
 using System.Linq.Expressions;
 using EthioFleet.Application.Interfaces;
 using EthioFleet.Domain.Assignments;
+using EthioFleet.Domain.Audit;
 using EthioFleet.Domain.Common;
 using EthioFleet.Domain.Documents;
 using EthioFleet.Domain.Drivers;
+using EthioFleet.Domain.Finance;
 using EthioFleet.Domain.Fuel;
 using EthioFleet.Domain.Incidents;
 using EthioFleet.Domain.Inspections;
@@ -56,6 +58,9 @@ public class AppDbContext : IdentityDbContext<AppIdentityUser, IdentityRole<Guid
     public DbSet<Notification> Notifications { get; set; }
     public DbSet<SavedFleetReportFilter> SavedFleetReportFilters { get; set; }
     public DbSet<VehicleDocument> VehicleDocuments { get; set; }
+    public DbSet<Expense> Expenses { get; set; }
+    public DbSet<Revenue> Revenues { get; set; }
+    public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
 
     public Guid? CurrentOrganizationId => _tenantContext.OrganizationId;
@@ -63,6 +68,18 @@ public class AppDbContext : IdentityDbContext<AppIdentityUser, IdentityRole<Guid
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
+
+        modelBuilder.Entity<AuditLog>(entity =>
+        {
+            entity.ToTable("audit_logs");
+            entity.HasKey(log => log.Id);
+            entity.Property(log => log.Action).HasMaxLength(100).IsRequired();
+            entity.Property(log => log.EntityType).HasMaxLength(100).IsRequired();
+            entity.Property(log => log.EntityId).HasMaxLength(100).IsRequired();
+            entity.Property(log => log.IpAddress).HasMaxLength(64);
+            entity.HasIndex(log => new { log.OrganizationId, log.OccurredAt });
+            entity.HasIndex(log => new { log.OrganizationId, log.EntityType, log.EntityId });
+        });
 
         modelBuilder.Entity<RefreshToken>(entity =>
         {
@@ -286,6 +303,63 @@ public class AppDbContext : IdentityDbContext<AppIdentityUser, IdentityRole<Guid
                 .OnDelete(DeleteBehavior.Restrict);
         });
 
+        modelBuilder.Entity<Expense>(entity =>
+        {
+            entity.HasIndex(expense => new { expense.OrganizationId, expense.IncurredOn });
+            entity.HasIndex(expense => new { expense.OrganizationId, expense.VehicleId, expense.IncurredOn });
+            entity.HasIndex(expense => new { expense.OrganizationId, expense.Category, expense.IncurredOn });
+            entity.Property(expense => expense.Description).HasMaxLength(500).IsRequired();
+            entity.Property(expense => expense.Amount).HasPrecision(14, 2);
+            entity.Property(expense => expense.CurrencyCode).HasMaxLength(3).IsRequired();
+            entity.Property(expense => expense.Vendor).HasMaxLength(160).IsRequired();
+            entity.Property(expense => expense.Reference).HasMaxLength(100).IsRequired();
+            entity.Property(expense => expense.Notes).HasMaxLength(1000).IsRequired();
+            entity.HasOne(expense => expense.Vehicle)
+                .WithMany()
+                .HasForeignKey(expense => new { expense.OrganizationId, expense.VehicleId })
+                .HasPrincipalKey(vehicle => new { vehicle.OrganizationId, vehicle.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(expense => expense.Driver)
+                .WithMany()
+                .HasForeignKey(expense => new { expense.OrganizationId, expense.DriverId })
+                .HasPrincipalKey(driver => new { driver.OrganizationId, driver.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(expense => expense.Trip)
+                .WithMany()
+                .HasForeignKey(expense => expense.TripId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<Organization>()
+                .WithMany()
+                .HasForeignKey(expense => expense.OrganizationId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<Revenue>(entity =>
+        {
+            entity.HasIndex(revenue => new { revenue.OrganizationId, revenue.ReceivedOn });
+            entity.HasIndex(revenue => new { revenue.OrganizationId, revenue.VehicleId, revenue.ReceivedOn });
+            entity.HasIndex(revenue => new { revenue.OrganizationId, revenue.Source, revenue.ReceivedOn });
+            entity.Property(revenue => revenue.Description).HasMaxLength(500).IsRequired();
+            entity.Property(revenue => revenue.Amount).HasPrecision(14, 2);
+            entity.Property(revenue => revenue.CurrencyCode).HasMaxLength(3).IsRequired();
+            entity.Property(revenue => revenue.CustomerName).HasMaxLength(160).IsRequired();
+            entity.Property(revenue => revenue.InvoiceReference).HasMaxLength(100).IsRequired();
+            entity.Property(revenue => revenue.Notes).HasMaxLength(1000).IsRequired();
+            entity.HasOne(revenue => revenue.Vehicle)
+                .WithMany()
+                .HasForeignKey(revenue => new { revenue.OrganizationId, revenue.VehicleId })
+                .HasPrincipalKey(vehicle => new { vehicle.OrganizationId, vehicle.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(revenue => revenue.Trip)
+                .WithMany()
+                .HasForeignKey(revenue => revenue.TripId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<Organization>()
+                .WithMany()
+                .HasForeignKey(revenue => revenue.OrganizationId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
         modelBuilder.Entity<VehicleDocument>(entity =>
         {
             entity.HasIndex(document => new { document.OrganizationId, document.VehicleId, document.ExpiresOn });
@@ -359,7 +433,9 @@ public class AppDbContext : IdentityDbContext<AppIdentityUser, IdentityRole<Guid
 
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {
+        EnforceAuditLogImmutability();
         StampAuditFields();
+        RecordAuditLogs();
         return base.SaveChanges(acceptAllChangesOnSuccess);
     }
 
@@ -367,13 +443,83 @@ public class AppDbContext : IdentityDbContext<AppIdentityUser, IdentityRole<Guid
         bool acceptAllChangesOnSuccess,
         CancellationToken cancellationToken = default)
     {
+        EnforceAuditLogImmutability();
         StampAuditFields();
+        RecordAuditLogs();
         return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
     }
 
     internal void StampAuditFields()
     {
         AuditFieldStamper.Apply(ChangeTracker, _clock, _currentUser, _tenantContext);
+    }
+
+    private void EnforceAuditLogImmutability()
+    {
+        var hasTamperedAuditLog = ChangeTracker.Entries<AuditLog>()
+            .Any(entry => entry.State is EntityState.Modified or EntityState.Deleted);
+
+        if (hasTamperedAuditLog)
+        {
+            throw new InvalidOperationException("Audit logs are immutable and cannot be modified or deleted.");
+        }
+    }
+
+    private void RecordAuditLogs()
+    {
+        var occurredAt = _clock.UtcNow;
+        var userId = _currentUser.UserId;
+        var pendingLogs = new List<AuditLog>();
+
+        foreach (var entry in ChangeTracker.Entries())
+        {
+            if (entry.Entity is AuditLog || entry.Entity is not ITenantOwned tenantOwned)
+            {
+                continue;
+            }
+
+            if (tenantOwned.OrganizationId == Guid.Empty)
+            {
+                continue;
+            }
+
+            string? actionSuffix = entry.State switch
+            {
+                EntityState.Added => "Created",
+                EntityState.Deleted => "Deleted",
+                EntityState.Modified when entry.Entity is ISoftDeletable { IsDeleted: true } => "Deleted",
+                EntityState.Modified => "Updated",
+                _ => null
+            };
+
+            if (actionSuffix is null)
+            {
+                continue;
+            }
+
+            var entityType = entry.Metadata.ClrType.Name;
+            var entityId = entry.Entity is BaseEntity baseEntity
+                ? baseEntity.Id.ToString()
+                : entry.Properties.FirstOrDefault(p => p.Metadata.IsPrimaryKey())?.CurrentValue?.ToString() ?? string.Empty;
+
+            if (string.IsNullOrWhiteSpace(entityId))
+            {
+                continue;
+            }
+
+            pendingLogs.Add(new AuditLog(
+                tenantOwned.OrganizationId,
+                userId,
+                $"{entityType}{actionSuffix}",
+                entityType,
+                entityId,
+                occurredAt));
+        }
+
+        if (pendingLogs.Count > 0)
+        {
+            AuditLogs.AddRange(pendingLogs);
+        }
     }
 
     private static void ConfigureUtcColumns(IMutableEntityType entityType)

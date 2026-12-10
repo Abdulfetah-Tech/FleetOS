@@ -1,6 +1,13 @@
 using EthioFleet.Application.Interfaces;
+using EthioFleet.Application.Fuel;
+using EthioFleet.Application.Maintenance;
+using EthioFleet.Application.Trips;
 using EthioFleet.Application.Vehicles;
+using EthioFleet.Domain.Assignments;
+using EthioFleet.Domain.Drivers;
+using EthioFleet.Domain.Maintenance;
 using EthioFleet.Domain.Organizations;
+using EthioFleet.Domain.Trips;
 using EthioFleet.Domain.Users;
 using EthioFleet.Domain.Vehicles;
 using EthioFleet.Infrastructure.Authentication;
@@ -13,8 +20,7 @@ namespace EthioFleet.Tests.IntegrationTests;
 
 public sealed class TenantIsolationTests : IAsyncLifetime
 {
-    private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder()
-        .WithImage("postgres:16-alpine")
+    private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder("postgres:16-alpine")
         .WithDatabase("ethiofleet_tenant_test")
         .WithUsername("ethiofleet_test")
         .WithPassword("local-test-only")
@@ -125,6 +131,78 @@ public sealed class TenantIsolationTests : IAsyncLifetime
         Assert.True((await tenantAService.GetAsync(vehicleBId, CancellationToken.None)).NotFound);
         Assert.False(await tenantAService.DeleteAsync(vehicleBId, CancellationToken.None));
         Assert.Equal(1, (await tenantAService.ListAsync(new VehicleListQuery(), CancellationToken.None)).TotalCount);
+    }
+
+    [Fact]
+    public async Task FuelAndMaintenanceServicesScopeReadsAndWritesToTrustedTenant()
+    {
+        var organizationA = Guid.NewGuid();
+        var organizationB = Guid.NewGuid();
+        await SeedOrganizationsAsync(organizationA, organizationB);
+
+        Guid vehicleAId;
+        Guid vehicleBId;
+        Guid fuelAId;
+
+        await using (var tenantAContext = CreateContext(organizationA))
+        {
+            var vehicleA = CreateVehicle("FUEL-MAINT-A", null);
+            tenantAContext.Vehicles.Add(vehicleA);
+            await tenantAContext.SaveChangesAsync();
+            vehicleAId = vehicleA.Id;
+
+            var fuelService = new FuelRecordService(tenantAContext);
+            var fuel = await fuelService.CreateAsync(new CreateFuelRecordRequest(
+                vehicleA.Id, null, null, DateTimeOffset.UtcNow, 20m, 90m, 110m), CancellationToken.None);
+            fuelAId = fuel.FuelRecord!.Id;
+            Assert.Equal(organizationA, fuel.FuelRecord.OrganizationId);
+            Assert.Equal(110m, vehicleA.CurrentMileage);
+
+            var maintenanceService = new MaintenanceService(tenantAContext, new TestClock());
+            var maintenance = await maintenanceService.CreateRecordAsync(new CreateMaintenanceRecordRequest(
+                vehicleA.Id, MaintenanceType.Preventive, "Oil change",
+                DateOnly.FromDateTime(DateTime.UtcNow), 120m, 100m, 250m), CancellationToken.None);
+            Assert.Equal(organizationA, maintenance.OrganizationId);
+            Assert.Equal(120m, vehicleA.CurrentMileage);
+        }
+
+        await using (var tenantBContext = CreateContext(organizationB))
+        {
+            var vehicleB = CreateVehicle("FUEL-MAINT-B", null);
+            tenantBContext.Vehicles.Add(vehicleB);
+            await tenantBContext.SaveChangesAsync();
+            vehicleBId = vehicleB.Id;
+        }
+
+        await using var verifyTenantAContext = CreateContext(organizationA);
+        var verifyFuelService = new FuelRecordService(verifyTenantAContext);
+        var tenantAFuelPage = await verifyFuelService.ListAsync(
+            new FuelRecordListQuery(), CancellationToken.None);
+        Assert.Single(tenantAFuelPage.Items);
+        Assert.Equal(fuelAId, tenantAFuelPage.Items.Single().Id);
+        Assert.True((await verifyFuelService.GetAsync(Guid.NewGuid(), CancellationToken.None)).NotFound);
+        var crossTenantFuel = await verifyFuelService.CreateAsync(new CreateFuelRecordRequest(
+            vehicleBId, null, null, DateTimeOffset.UtcNow, 10m, 90m, 130m), CancellationToken.None);
+        Assert.True(crossTenantFuel.NotFound);
+
+        await using var verifyTenantBContext = CreateContext(organizationB);
+        var verifyTenantBFuel = await new FuelRecordService(verifyTenantBContext)
+            .GetAsync(fuelAId, CancellationToken.None);
+        Assert.True(verifyTenantBFuel.NotFound);
+
+        var verifyMaintenanceService = new MaintenanceService(verifyTenantAContext, new TestClock());
+        var maintenancePage = await verifyMaintenanceService.ListRecordsAsync(
+            vehicleAId, 1, 20, CancellationToken.None);
+        Assert.Single(maintenancePage.Items);
+        Assert.Equal(organizationA, maintenancePage.Items.Single().OrganizationId);
+
+        var crossTenantMaintenancePage = await verifyMaintenanceService.ListRecordsAsync(
+            vehicleBId, 1, 20, CancellationToken.None);
+        Assert.Empty(crossTenantMaintenancePage.Items);
+        await Assert.ThrowsAsync<KeyNotFoundException>(() =>
+            verifyMaintenanceService.CreateRecordAsync(new CreateMaintenanceRecordRequest(
+                vehicleBId, MaintenanceType.Preventive, "Cross-tenant repair",
+                DateOnly.FromDateTime(DateTime.UtcNow), 130m, 50m, 50m), CancellationToken.None));
     }
 
     [Fact]
@@ -268,6 +346,93 @@ public sealed class TenantIsolationTests : IAsyncLifetime
         tenantBContext.Entry(userA).Property(entity => entity.Email).IsModified = true;
 
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() => tenantBContext.SaveChangesAsync());
+    }
+
+    [Fact]
+    public async Task TripLifecycleScopesRecordsAndUpdatesVehicleMileage()
+    {
+        var organizationA = Guid.NewGuid();
+        var organizationB = Guid.NewGuid();
+        await SeedOrganizationsAsync(organizationA, organizationB);
+
+        Guid vehicleId;
+        Guid driverId;
+        Guid tripId;
+
+        await using (var tenantAContext = CreateContext(organizationA))
+        {
+            var vehicle = CreateVehicle("TRIP-A-100", null);
+            var tripDriverId = Guid.NewGuid();
+            var driver = new Driver(
+                tripDriverId,
+                "Trip Aster",
+                "trip-aster@example.test",
+                "+251911000001",
+                new DriverLicense(
+                    tripDriverId,
+                    $"LIC-{Guid.NewGuid():N}"[..16],
+                    "B",
+                    DateOnly.FromDateTime(DateTime.UtcNow.AddYears(1))));
+            tenantAContext.Vehicles.Add(vehicle);
+            tenantAContext.Drivers.Add(driver);
+            await tenantAContext.SaveChangesAsync();
+            vehicleId = vehicle.Id;
+            driverId = driver.Id;
+
+            var assignment = new VehicleAssignment(
+                organizationA,
+                vehicle,
+                driver,
+                DateTimeOffset.UtcNow.AddHours(-1));
+            tenantAContext.VehicleAssignments.Add(assignment);
+            await tenantAContext.SaveChangesAsync();
+
+            var tripService = new TripService(tenantAContext, new TestClock());
+            var created = await tripService.CreateAsync(new CreateTripRequest(
+                vehicle.Id,
+                driver.Id,
+                "Addis Ababa",
+                "Adama",
+                "Delivery",
+                DateTimeOffset.UtcNow.AddHours(-1),
+                100m), CancellationToken.None);
+
+            Assert.True(created.Succeeded);
+            Assert.NotNull(created.Trip);
+            Assert.Equal(TripStatus.Planned, created.Trip.Status);
+            tripId = created.Trip.Id;
+
+            var started = await tripService.StartAsync(tripId, CancellationToken.None);
+            Assert.True(started.Succeeded);
+            Assert.Equal(TripStatus.InProgress, started.Trip!.Status);
+
+            var completed = await tripService.CompleteAsync(
+                tripId,
+                new CompleteTripRequest(DateTimeOffset.UtcNow.AddHours(1), 125.5m),
+                CancellationToken.None);
+            Assert.True(completed.Succeeded);
+            Assert.Equal(TripStatus.Completed, completed.Trip!.Status);
+            Assert.Equal(125.5m, completed.Trip.EndMileage);
+            Assert.Equal(25.5m, completed.Trip.DistanceKm);
+            Assert.Equal(125.5m, vehicle.CurrentMileage);
+        }
+
+        await using (var tenantBContext = CreateContext(organizationB))
+        {
+            var tripService = new TripService(tenantBContext, new TestClock());
+            Assert.True((await tripService.GetAsync(tripId, CancellationToken.None)).NotFound);
+            Assert.True((await tripService.CancelAsync(tripId, CancellationToken.None)).NotFound);
+            Assert.Empty((await tripService.ListAsync(new TripListQuery(), CancellationToken.None)).Items);
+        }
+
+        await using var verifyTenantAContext = CreateContext(organizationA);
+        var verifyTripService = new TripService(verifyTenantAContext, new TestClock());
+        var tripPage = await verifyTripService.ListAsync(
+            new TripListQuery(Status: TripStatus.Completed),
+            CancellationToken.None);
+        Assert.Equal(tripId, tripPage.Items.Single().Id);
+        Assert.Equal(vehicleId, tripPage.Items.Single().VehicleId);
+        Assert.Equal(driverId, tripPage.Items.Single().DriverId);
     }
 
     private async Task SeedOrganizationsAsync(params Guid[] organizationIds)

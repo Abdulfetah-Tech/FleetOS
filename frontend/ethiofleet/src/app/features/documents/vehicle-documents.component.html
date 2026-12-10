@@ -1,0 +1,254 @@
+<main class="vehicle-main">
+  <p class="visually-hidden" role="status" aria-atomic="true">{{ vehicleStatus() }}</p>
+  <p class="visually-hidden" role="status" aria-atomic="true">{{ documentsStatus() }}</p>
+  <header class="page-header">
+    <div>
+      <h1>Vehicle documents</h1>
+      <p>Manage insurance, registration, permits, and expiry dates</p>
+    </div>
+    @if (isCompanyOwner()) {
+      <button
+        class="primary-button"
+        type="button"
+        [disabled]="!selectedVehicleId() || vehicleLoading() || documentsLoading()"
+        (click)="beginUpload($event)"
+      >
+        Upload document
+      </button>
+    }
+  </header>
+
+  @if (noticeMessage()) {
+    <p class="success-message" role="status">{{ noticeMessage() }}</p>
+  }
+  @if (vehicleError()) {
+    <section class="load-error" role="alert">
+      <p>{{ vehicleError() }}</p>
+      <button type="button" (click)="loadVehicles()" [disabled]="vehicleLoading()">Retry vehicles</button>
+    </section>
+  }
+  @if (documentsError()) {
+    <section class="load-error" role="alert">
+      <p>{{ documentsError() }}</p>
+      <button type="button" (click)="loadDocuments()" [disabled]="documentsLoading()">Retry documents</button>
+    </section>
+  }
+  @if (actionError()) {
+    <p class="form-error" role="alert">{{ actionError() }}</p>
+  }
+
+  <section class="document-toolbar" aria-label="Vehicle selection">
+    <form class="document-search" (ngSubmit)="loadVehicles()">
+      <label for="document-vehicle-search">Search vehicles</label>
+      <div>
+        <input
+          id="document-vehicle-search"
+          name="vehicleSearch"
+          type="search"
+          maxlength="100"
+          [ngModel]="vehicleSearchText()"
+          (ngModelChange)="vehicleSearchText.set($event)"
+          placeholder="Plate, make, or model"
+        >
+        <button class="secondary-button" type="submit" [disabled]="vehicleLoading()">
+          {{ vehicleLoading() ? 'Searching…' : 'Search' }}
+        </button>
+      </div>
+    </form>
+    <label class="document-vehicle-select">
+      <span>Vehicle</span>
+      <select
+        name="selectedVehicleId"
+        [ngModel]="selectedVehicleId()"
+        (ngModelChange)="selectVehicle($event)"
+        [disabled]="vehicleLoading() || !vehiclePage()?.items?.length"
+      >
+        <option value="">Select a vehicle</option>
+        @for (vehicle of vehiclePage()?.items; track vehicle.id) {
+          <option [value]="vehicle.id">{{ vehicle.plateNumber }} — {{ vehicle.make }} {{ vehicle.model }}</option>
+        }
+      </select>
+    </label>
+  </section>
+
+  @if (vehicleLoading() && !vehiclePage()) {
+    <p class="loading-state" role="status">Loading vehicles…</p>
+  } @else if (vehiclePage()?.items?.length === 0 && !vehicleError()) {
+    <section class="empty-state">
+      <h2>No vehicles found</h2>
+      <p>Try a different search, or add a vehicle before managing its documents.</p>
+    </section>
+  }
+
+  @if (formOpen()) {
+    <section class="vehicle-form-section" aria-labelledby="document-upload-heading">
+      <div class="form-heading">
+        <h2 id="document-upload-heading" #uploadHeading tabindex="-1">Upload a vehicle document</h2>
+        <button class="text-button" type="button" [disabled]="saving()" (click)="closeForm()">Cancel</button>
+      </div>
+      @if (formError()) {
+        <p class="form-error" role="alert">{{ formError() }}</p>
+      }
+      <p class="form-note">Files up to 50 MB. Expiry date cannot be earlier than issue date.</p>
+      <form (ngSubmit)="submitUpload()">
+        <div class="form-grid">
+          <label>
+            <span>Document type <span class="required">Required</span></span>
+            <select name="documentType" [(ngModel)]="form.type" required>
+              @for (type of documentTypes; track type.value) {
+                <option [ngValue]="type.value">{{ type.label }}</option>
+              }
+            </select>
+          </label>
+          <label>
+            <span>Document name <span class="required">Required</span></span>
+            <input name="documentName" type="text" maxlength="160" [(ngModel)]="form.name" required>
+          </label>
+          <label>
+            <span>File <span class="required">Required</span></span>
+            <input
+              name="documentFile"
+              type="file"
+              (change)="onFileSelected($event)"
+              aria-describedby="document-file-note"
+              required
+            >
+          </label>
+          <label>
+            <span>Issued on <span class="optional">(optional)</span></span>
+            <input
+              name="issuedOn"
+              type="date"
+              [(ngModel)]="form.issuedOn"
+              [attr.aria-invalid]="dateError() ? 'true' : null"
+              [attr.aria-describedby]="dateError() ? 'document-date-error' : null"
+              (ngModelChange)="dateError.set(null)"
+            >
+          </label>
+          <label>
+            <span>Expires on <span class="optional">(optional)</span></span>
+            <input
+              name="expiresOn"
+              type="date"
+              [(ngModel)]="form.expiresOn"
+              [attr.aria-invalid]="dateError() ? 'true' : null"
+              [attr.aria-describedby]="dateError() ? 'document-date-error' : null"
+              (ngModelChange)="dateError.set(null)"
+            >
+            @if (dateError()) {
+              <span class="form-error" id="document-date-error" role="alert">{{ dateError() }}</span>
+            }
+          </label>
+        </div>
+        <p class="form-note" id="document-file-note">
+          @if (selectedFile()) {
+            Selected: {{ selectedFile()?.name }} ({{ formatFileSize(selectedFile()?.size ?? 0) }})
+          } @else {
+            Choose a file to attach to this document.
+          }
+        </p>
+        <button class="primary-button" type="submit" [disabled]="saving() || !selectedFile()">
+          {{ saving() ? 'Uploading…' : 'Upload document' }}
+        </button>
+      </form>
+    </section>
+  }
+
+  @if (selectedVehicle(); as vehicle) {
+    <section aria-labelledby="documents-heading">
+      <div class="list-heading">
+        <h2 id="documents-heading" #documentsHeading tabindex="-1">{{ vehicle.plateNumber }} documents</h2>
+        <span>{{ documentPage()?.totalCount ?? 0 }} total</span>
+      </div>
+      @if (documentsLoading() && !documentPage()) {
+        <p class="loading-state" role="status">Loading documents…</p>
+      } @else if (documentPage() && documents().length === 0) {
+        <section class="empty-state">
+          <h3>No documents for this vehicle</h3>
+          <p>Upload an insurance policy or another vehicle document to keep expiry information together.</p>
+        </section>
+      } @else if (documentPage()) {
+        <div class="document-table-wrap">
+          <table class="document-table" [attr.aria-busy]="documentsLoading()">
+            <caption class="visually-hidden">Documents for {{ vehicle.plateNumber }}</caption>
+            <thead>
+              <tr>
+                <th scope="col">Document</th>
+                <th scope="col">Type</th>
+                <th scope="col">Issued</th>
+                <th scope="col">Expires</th>
+                <th scope="col">Status</th>
+                <th scope="col">File size</th>
+                <th scope="col">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (document of documents(); track document.id) {
+                <tr>
+                  <th scope="row">
+                    <span>{{ document.name }}</span>
+                    <small>{{ document.fileName }}</small>
+                  </th>
+                  <td>{{ documentTypeLabel(document.type) }}</td>
+                  <td>{{ document.issuedOn ?? '—' }}</td>
+                  <td>{{ document.expiresOn ?? 'No expiry date' }}</td>
+                  <td>{{ documentStatusLabel(document.status) }}</td>
+                  <td>{{ formatFileSize(document.fileSizeBytes) }}</td>
+                  <td>
+                    <div class="document-actions">
+                      <button
+                        class="secondary-button"
+                        type="button"
+                        [disabled]="downloadingId() !== null"
+                        [attr.aria-label]="'Download ' + document.fileName"
+                        (click)="downloadDocument(document)"
+                      >
+                        {{ downloadingId() === document.id ? 'Downloading…' : 'Download' }}
+                      </button>
+                      @if (isCompanyOwner() && document.status !== archivedStatus) {
+                        <button
+                          class="text-button destructive-button"
+                          type="button"
+                          [disabled]="archivingId() !== null"
+                          [attr.aria-label]="'Archive ' + document.name"
+                          (click)="archiveDocument(document)"
+                        >
+                          {{ archivingId() === document.id ? 'Archiving…' : 'Archive' }}
+                        </button>
+                      }
+                    </div>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        @if (totalPages() > 1) {
+          <nav class="pagination" aria-label="Document pages">
+            <span>Page {{ pageNumber() }} of {{ totalPages() }}</span>
+            <div>
+              <button
+                class="secondary-button"
+                type="button"
+                (click)="goToPage(pageNumber() - 1)"
+                [disabled]="documentsLoading() || pageNumber() <= 1"
+              >
+                Previous
+              </button>
+              <button
+                class="secondary-button"
+                type="button"
+                (click)="goToPage(pageNumber() + 1)"
+                [disabled]="documentsLoading() || pageNumber() >= totalPages()"
+              >
+                Next
+              </button>
+            </div>
+          </nav>
+        }
+      }
+    </section>
+  } @else if (vehiclePage() && vehiclePage()?.items?.length) {
+    <p class="empty-state">Select a vehicle to view its documents.</p>
+  }
+</main>
