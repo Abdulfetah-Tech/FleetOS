@@ -88,6 +88,13 @@ export const routes: Routes = [
           import('./features/reports/fleet-reports.component').then((m) => m.FleetReportsComponent),
       },
       {
+        path: 'finance',
+        loadComponent: () =>
+          import('./features/finance/finance-management.component').then(
+            (m) => m.FinanceManagementComponent,
+          ),
+      },
+      {
         path: 'notifications',
         loadComponent: () =>
           import('./features/notifications/notifications.component').then(

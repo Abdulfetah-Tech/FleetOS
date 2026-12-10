@@ -1,0 +1,310 @@
+<main class="vehicle-main">
+  <header class="page-header">
+    <div>
+      <h1>Finance</h1>
+      <p>Revenue, operating expenses, and 30-day net profit grouped by currency</p>
+    </div>
+    @if (isFinanceManager()) {
+      <div class="header-actions">
+        <button class="secondary-button" type="button" [disabled]="loading()" (click)="openExpenseForm()">
+          Log expense
+        </button>
+        <button class="primary-button" type="button" [disabled]="loading()" (click)="openRevenueForm()">
+          Log revenue
+        </button>
+      </div>
+    }
+  </header>
+
+  @if (noticeMessage()) {
+    <p class="success-message" role="status">{{ noticeMessage() }}</p>
+  }
+  @if (errorMessage()) {
+    <section class="load-error" role="alert">
+      <p>{{ errorMessage() }}</p>
+      <button type="button" (click)="loadAll()" [disabled]="loading()">Try again</button>
+    </section>
+  }
+
+  <section class="summary-grid" aria-label="30-day financial summary">
+    @if (summaryRows().length === 0) {
+      <article class="summary-card">
+        <span>30-day net (ETB)</span>
+        <strong>0.00 ETB</strong>
+        <small>No revenue or expense entries in the last 30 days</small>
+      </article>
+    } @else {
+      @for (row of summaryRows(); track row.currencyCode) {
+        <article class="summary-card">
+          <span>30-day net ({{ row.currencyCode }})</span>
+          <strong>{{ formatAmount(row.netProfit) }} {{ row.currencyCode }}</strong>
+          <small>
+            Revenue: {{ formatAmount(row.totalRevenue) }} · Expenses: {{ formatAmount(row.totalExpenses) }}
+          </small>
+        </article>
+      }
+    }
+  </section>
+
+  @if (expenseFormOpen()) {
+    <section class="vehicle-form-section" aria-labelledby="expense-form-heading">
+      <div class="form-heading">
+        <h2 id="expense-form-heading">Log operating expense</h2>
+        <button class="text-button" type="button" [disabled]="saving()" (click)="closeForms()">Cancel</button>
+      </div>
+      @if (formError()) {
+        <p class="form-error" role="alert">{{ formError() }}</p>
+      }
+      <form (ngSubmit)="submitExpense()">
+        <div class="form-grid">
+          <label>
+            <span>Category</span>
+            <select name="category" [(ngModel)]="expenseForm.category">
+              @for (cat of expenseCategories; track cat.value) {
+                <option [ngValue]="cat.value">{{ cat.label }}</option>
+              }
+            </select>
+          </label>
+          <label>
+            <span>Amount ({{ expenseForm.currencyCode }})</span>
+            <input name="amount" type="number" min="0.01" step="0.01" [(ngModel)]="expenseForm.amount" required>
+          </label>
+          <label>
+            <span>Currency</span>
+            <input name="currencyCode" type="text" maxlength="3" [(ngModel)]="expenseForm.currencyCode" required>
+          </label>
+          <label>
+            <span>Incurred on</span>
+            <input name="incurredOn" type="datetime-local" [(ngModel)]="expenseForm.incurredOn" required>
+          </label>
+          <label>
+            <span>Vehicle (optional)</span>
+            <select name="vehicleId" [(ngModel)]="expenseForm.vehicleId">
+              <option value="">Organization-wide</option>
+              @for (vehicle of vehiclePage()?.items; track vehicle.id) {
+                <option [value]="vehicle.id">{{ vehicle.plateNumber }}</option>
+              }
+            </select>
+          </label>
+          <label>
+            <span>Driver (optional)</span>
+            <select name="driverId" [(ngModel)]="expenseForm.driverId">
+              <option value="">None</option>
+              @for (driver of driverPage()?.items; track driver.id) {
+                <option [value]="driver.id">{{ driver.fullName }}</option>
+              }
+            </select>
+          </label>
+          <label>
+            <span>Vendor (optional)</span>
+            <input name="vendor" type="text" [(ngModel)]="expenseForm.vendor">
+          </label>
+          <label>
+            <span>Reference (optional)</span>
+            <input name="reference" type="text" [(ngModel)]="expenseForm.reference">
+          </label>
+          <label class="full-span">
+            <span>Description</span>
+            <input name="description" type="text" [(ngModel)]="expenseForm.description" required>
+          </label>
+        </div>
+        <div class="form-actions">
+          <button class="primary-button" type="submit" [disabled]="saving()">
+            {{ saving() ? 'Saving…' : 'Save expense' }}
+          </button>
+        </div>
+      </form>
+    </section>
+  }
+
+  @if (revenueFormOpen()) {
+    <section class="vehicle-form-section" aria-labelledby="revenue-form-heading">
+      <div class="form-heading">
+        <h2 id="revenue-form-heading">Log revenue</h2>
+        <button class="text-button" type="button" [disabled]="saving()" (click)="closeForms()">Cancel</button>
+      </div>
+      @if (formError()) {
+        <p class="form-error" role="alert">{{ formError() }}</p>
+      }
+      <form (ngSubmit)="submitRevenue()">
+        <div class="form-grid">
+          <label>
+            <span>Source</span>
+            <select name="source" [(ngModel)]="revenueForm.source">
+              @for (src of revenueSources; track src.value) {
+                <option [ngValue]="src.value">{{ src.label }}</option>
+              }
+            </select>
+          </label>
+          <label>
+            <span>Amount ({{ revenueForm.currencyCode }})</span>
+            <input name="amount" type="number" min="0.01" step="0.01" [(ngModel)]="revenueForm.amount" required>
+          </label>
+          <label>
+            <span>Currency</span>
+            <input name="currencyCode" type="text" maxlength="3" [(ngModel)]="revenueForm.currencyCode" required>
+          </label>
+          <label>
+            <span>Received on</span>
+            <input name="receivedOn" type="datetime-local" [(ngModel)]="revenueForm.receivedOn" required>
+          </label>
+          <label>
+            <span>Vehicle (optional)</span>
+            <select name="vehicleId" [(ngModel)]="revenueForm.vehicleId">
+              <option value="">Organization-wide</option>
+              @for (vehicle of vehiclePage()?.items; track vehicle.id) {
+                <option [value]="vehicle.id">{{ vehicle.plateNumber }}</option>
+              }
+            </select>
+          </label>
+          <label>
+            <span>Customer (optional)</span>
+            <input name="customerName" type="text" [(ngModel)]="revenueForm.customerName">
+          </label>
+          <label>
+            <span>Invoice reference (optional)</span>
+            <input name="invoiceReference" type="text" [(ngModel)]="revenueForm.invoiceReference">
+          </label>
+          <label class="full-span">
+            <span>Description</span>
+            <input name="description" type="text" [(ngModel)]="revenueForm.description" required>
+          </label>
+        </div>
+        <div class="form-actions">
+          <button class="primary-button" type="submit" [disabled]="saving()">
+            {{ saving() ? 'Saving…' : 'Save revenue' }}
+          </button>
+        </div>
+      </form>
+    </section>
+  }
+
+  <div class="toolbar" role="tablist" aria-label="Finance ledger tabs">
+    <button
+      type="button"
+      role="tab"
+      [attr.aria-selected]="activeTab() === 'expenses'"
+      [class.primary-button]="activeTab() === 'expenses'"
+      [class.secondary-button]="activeTab() !== 'expenses'"
+      (click)="activeTab.set('expenses')"
+    >
+      Expenses
+    </button>
+    <button
+      type="button"
+      role="tab"
+      [attr.aria-selected]="activeTab() === 'revenues'"
+      [class.primary-button]="activeTab() === 'revenues'"
+      [class.secondary-button]="activeTab() !== 'revenues'"
+      (click)="activeTab.set('revenues')"
+    >
+      Revenues
+    </button>
+  </div>
+
+  @if (activeTab() === 'expenses') {
+    @if (expenses().length === 0) {
+      <section class="empty-state">
+        <h2>No expenses recorded</h2>
+        <p>Log operating expenses such as tolls, permits, or driver allowances.</p>
+      </section>
+    } @else {
+      <div class="vehicle-table-wrap">
+        <table class="vehicle-table">
+          <thead>
+            <tr>
+              <th scope="col">Date</th>
+              <th scope="col">Category</th>
+              <th scope="col">Description</th>
+              <th scope="col">Vehicle / Driver</th>
+              <th scope="col">Amount</th>
+              @if (isFinanceManager()) {
+                <th scope="col">Actions</th>
+              }
+            </tr>
+          </thead>
+          <tbody>
+            @for (item of expenses(); track item.id) {
+              <tr>
+                <td>{{ formatDate(item.incurredOn) }}</td>
+                <td>{{ categoryLabel(item.category) }}</td>
+                <td>
+                  <strong>{{ item.description }}</strong>
+                  @if (item.vendor) {
+                    <div>{{ item.vendor }}</div>
+                  }
+                </td>
+                <td>{{ item.vehiclePlateNumber ?? item.driverName ?? 'Organization' }}</td>
+                <td><strong>{{ formatAmount(item.amount) }} {{ item.currencyCode }}</strong></td>
+                @if (isFinanceManager()) {
+                  <td>
+                    <button
+                      class="text-button"
+                      type="button"
+                      [disabled]="deletingId() === item.id"
+                      (click)="deleteExpense(item.id)"
+                    >
+                      Remove
+                    </button>
+                  </td>
+                }
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  } @else {
+    @if (revenues().length === 0) {
+      <section class="empty-state">
+        <h2>No revenues recorded</h2>
+        <p>Log freight, contract, rental, or charter revenue entries.</p>
+      </section>
+    } @else {
+      <div class="vehicle-table-wrap">
+        <table class="vehicle-table">
+          <thead>
+            <tr>
+              <th scope="col">Date</th>
+              <th scope="col">Source</th>
+              <th scope="col">Description</th>
+              <th scope="col">Vehicle</th>
+              <th scope="col">Amount</th>
+              @if (isFinanceManager()) {
+                <th scope="col">Actions</th>
+              }
+            </tr>
+          </thead>
+          <tbody>
+            @for (item of revenues(); track item.id) {
+              <tr>
+                <td>{{ formatDate(item.receivedOn) }}</td>
+                <td>{{ sourceLabel(item.source) }}</td>
+                <td>
+                  <strong>{{ item.description }}</strong>
+                  @if (item.customerName) {
+                    <div>{{ item.customerName }}</div>
+                  }
+                </td>
+                <td>{{ item.vehiclePlateNumber ?? 'Organization' }}</td>
+                <td><strong>{{ formatAmount(item.amount) }} {{ item.currencyCode }}</strong></td>
+                @if (isFinanceManager()) {
+                  <td>
+                    <button
+                      class="text-button"
+                      type="button"
+                      [disabled]="deletingId() === item.id"
+                      (click)="deleteRevenue(item.id)"
+                    >
+                      Remove
+                    </button>
+                  </td>
+                }
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  }
+</main>

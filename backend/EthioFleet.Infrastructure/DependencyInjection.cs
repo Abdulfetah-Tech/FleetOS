@@ -5,6 +5,7 @@ using EthioFleet.Application.Assignments;
 using EthioFleet.Application.Authentication;
 using EthioFleet.Application.Documents;
 using EthioFleet.Application.Drivers;
+using EthioFleet.Application.Finance;
 using EthioFleet.Application.Fuel;
 using EthioFleet.Application.Inspections;
 using EthioFleet.Application.Interfaces;
@@ -80,6 +81,7 @@ public static class DependencyInjection
         services.AddScoped<IIncidentService, IncidentService>();
         services.AddScoped<IAuditLogService, AuditLogService>();
         services.AddScoped<IFleetReportService, FleetReportService>();
+        services.AddScoped<IFinanceService, FinanceService>();
         services.AddHostedService<FleetReminderBackgroundService>();
 
         return services;

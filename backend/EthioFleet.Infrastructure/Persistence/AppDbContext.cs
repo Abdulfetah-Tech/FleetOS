@@ -5,6 +5,7 @@ using EthioFleet.Domain.Audit;
 using EthioFleet.Domain.Common;
 using EthioFleet.Domain.Documents;
 using EthioFleet.Domain.Drivers;
+using EthioFleet.Domain.Finance;
 using EthioFleet.Domain.Fuel;
 using EthioFleet.Domain.Incidents;
 using EthioFleet.Domain.Inspections;
@@ -57,6 +58,8 @@ public class AppDbContext : IdentityDbContext<AppIdentityUser, IdentityRole<Guid
     public DbSet<Notification> Notifications { get; set; }
     public DbSet<SavedFleetReportFilter> SavedFleetReportFilters { get; set; }
     public DbSet<VehicleDocument> VehicleDocuments { get; set; }
+    public DbSet<Expense> Expenses { get; set; }
+    public DbSet<Revenue> Revenues { get; set; }
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
 
@@ -297,6 +300,63 @@ public class AppDbContext : IdentityDbContext<AppIdentityUser, IdentityRole<Guid
             entity.HasOne<Organization>()
                 .WithMany()
                 .HasForeignKey(incident => incident.OrganizationId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<Expense>(entity =>
+        {
+            entity.HasIndex(expense => new { expense.OrganizationId, expense.IncurredOn });
+            entity.HasIndex(expense => new { expense.OrganizationId, expense.VehicleId, expense.IncurredOn });
+            entity.HasIndex(expense => new { expense.OrganizationId, expense.Category, expense.IncurredOn });
+            entity.Property(expense => expense.Description).HasMaxLength(500).IsRequired();
+            entity.Property(expense => expense.Amount).HasPrecision(14, 2);
+            entity.Property(expense => expense.CurrencyCode).HasMaxLength(3).IsRequired();
+            entity.Property(expense => expense.Vendor).HasMaxLength(160).IsRequired();
+            entity.Property(expense => expense.Reference).HasMaxLength(100).IsRequired();
+            entity.Property(expense => expense.Notes).HasMaxLength(1000).IsRequired();
+            entity.HasOne(expense => expense.Vehicle)
+                .WithMany()
+                .HasForeignKey(expense => new { expense.OrganizationId, expense.VehicleId })
+                .HasPrincipalKey(vehicle => new { vehicle.OrganizationId, vehicle.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(expense => expense.Driver)
+                .WithMany()
+                .HasForeignKey(expense => new { expense.OrganizationId, expense.DriverId })
+                .HasPrincipalKey(driver => new { driver.OrganizationId, driver.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(expense => expense.Trip)
+                .WithMany()
+                .HasForeignKey(expense => expense.TripId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<Organization>()
+                .WithMany()
+                .HasForeignKey(expense => expense.OrganizationId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<Revenue>(entity =>
+        {
+            entity.HasIndex(revenue => new { revenue.OrganizationId, revenue.ReceivedOn });
+            entity.HasIndex(revenue => new { revenue.OrganizationId, revenue.VehicleId, revenue.ReceivedOn });
+            entity.HasIndex(revenue => new { revenue.OrganizationId, revenue.Source, revenue.ReceivedOn });
+            entity.Property(revenue => revenue.Description).HasMaxLength(500).IsRequired();
+            entity.Property(revenue => revenue.Amount).HasPrecision(14, 2);
+            entity.Property(revenue => revenue.CurrencyCode).HasMaxLength(3).IsRequired();
+            entity.Property(revenue => revenue.CustomerName).HasMaxLength(160).IsRequired();
+            entity.Property(revenue => revenue.InvoiceReference).HasMaxLength(100).IsRequired();
+            entity.Property(revenue => revenue.Notes).HasMaxLength(1000).IsRequired();
+            entity.HasOne(revenue => revenue.Vehicle)
+                .WithMany()
+                .HasForeignKey(revenue => new { revenue.OrganizationId, revenue.VehicleId })
+                .HasPrincipalKey(vehicle => new { vehicle.OrganizationId, vehicle.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(revenue => revenue.Trip)
+                .WithMany()
+                .HasForeignKey(revenue => revenue.TripId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<Organization>()
+                .WithMany()
+                .HasForeignKey(revenue => revenue.OrganizationId)
                 .OnDelete(DeleteBehavior.Restrict);
         });
 
