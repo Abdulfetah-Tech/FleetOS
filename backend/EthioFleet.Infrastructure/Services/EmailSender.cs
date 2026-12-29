@@ -1,10 +1,13 @@
-﻿using MailKit.Net.Smtp;
+﻿using MailKit;
+using MailKit.Net.Smtp;
 using MailKit.Security;
 using MimeKit;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using EthioFleet.Application.Authentication;
 using EthioFleet.Infrastructure.Configuration;
+using MailAddress = System.Net.Mail.MailAddress;
+using MailKitSmtpClient = MailKit.Net.Smtp.SmtpClient;
 
 namespace EthioFleet.Infrastructure.Services;
 
@@ -26,22 +29,35 @@ public sealed class EmailSender : IEmailSender
     public bool IsConfigured =>
         !string.IsNullOrWhiteSpace(_settings.Server) &&
         !string.IsNullOrWhiteSpace(_settings.SenderEmail) &&
-        !string.IsNullOrWhiteSpace(_settings.Username);
+        !string.IsNullOrWhiteSpace(_settings.SenderName) &&
+        (string.IsNullOrWhiteSpace(_settings.Username) ||
+         !string.IsNullOrWhiteSpace(_settings.Password));
 
     public async Task SendAsync(EmailMessage message, CancellationToken cancellationToken)
     {
+        if (!IsConfigured)
+        {
+            throw new InvalidOperationException("SMTP email delivery is not configured.");
+        }
+        if (string.IsNullOrWhiteSpace(message.Recipient) ||
+            !MailAddress.TryCreate(message.Recipient.Trim(), out _))
+        {
+            throw new ArgumentException("A valid recipient email address is required.", nameof(message));
+        }
+
         var mimeMessage = new MimeMessage();
         mimeMessage.From.Add(new MailboxAddress(_settings.SenderName, _settings.SenderEmail));
         mimeMessage.To.Add(new MailboxAddress(message.Recipient, message.Recipient));
         mimeMessage.Subject = message.Subject;
+        var htmlBody = System.Net.WebUtility.HtmlEncode(message.TextBody).Replace("\r\n", "\n").Replace("\n", "<br>");
         var body = new BodyBuilder
         {
             TextBody = message.TextBody,
-            HtmlBody = message.TextBody // Use text body for both for simplicity
+            HtmlBody = htmlBody
         };
         mimeMessage.Body = body.ToMessageBody();
 
-        using var client = new SmtpClient();
+        using var client = new MailKitSmtpClient();
         try
         {
             var socketOptions = _settings.Port == 465
@@ -55,7 +71,7 @@ public sealed class EmailSender : IEmailSender
                 await client.AuthenticateAsync(_settings.Username, _settings.Password, cancellationToken);
             }
 
-            client.Send(mimeMessage);
+            await client.SendAsync(mimeMessage, cancellationToken);
             _logger.LogInformation("Email sent to {Recipient}", message.Recipient);
         }
         catch (Exception ex)
@@ -65,7 +81,10 @@ public sealed class EmailSender : IEmailSender
         }
         finally
         {
-            await client.DisconnectAsync(true);
+            if (client.IsConnected)
+            {
+                await client.DisconnectAsync(true, CancellationToken.None);
+            }
         }
     }
 }

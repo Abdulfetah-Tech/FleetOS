@@ -37,16 +37,21 @@ Continue Phase 2 with authorization grants, branch scoping, immutable audit even
 
 - Public registration now creates an unconfirmed company administrator and does not issue a session.
 - Email confirmation is required before login; resend-confirmation and password-reset endpoints use short-lived ASP.NET Core Identity tokens.
+- SMTP delivery validates provider configuration and recipient addresses, escapes HTML email bodies, and closes connected clients safely.
 - Password reset revokes active refresh tokens.
 - Added provider-neutral `IEmailSender`; the default implementation is explicitly unconfigured and returns HTTP 503 for email-dependent operations. Registration rolls back rather than creating an unusable unverified account.
 - Seeded the requested role names. New `CompanyAdministrator` tokens include `CompanyOwner` as a compatibility claim; the full permission mapping is not complete.
 - Duplicate registration responses no longer disclose whether an email is already registered.
+- Added startup EF Core migrations for non-test API environments.
+- Parameterized the Redis host port in Compose for isolated local validation.
 
 ### Verification
 
 - Targeted registration/confirmation/refresh/logout and password-reset integration tests: 2 passed against PostgreSQL Testcontainers.
 - Tests cover login denial before confirmation, role compatibility, refresh-token revocation after password reset, and explicit unconfigured-provider errors plus rollback when delivery fails.
-- Full Release backend suite: 73 passed; build completed with zero warnings and errors.
+- Full Release backend suite: 99 passed; build completed with zero warnings and errors.
+- Migration model consistency: no pending model changes.
+- Clean isolated PostgreSQL Compose startup applied 19 EF migrations and returned healthy PostgreSQL and Redis readiness checks.
 
 ### Outstanding
 
@@ -54,7 +59,7 @@ Continue Phase 2 with authorization grants, branch scoping, immutable audit even
 - Persist/share ASP.NET Core Data Protection keys in deployment before enabling email tokens across restarts or replicas.
 - Define and test actual permissions for Operations Manager, Dispatcher, Accountant, Driver, Read-only Analyst, and Super Administrator.
 - Implement branch scoping and immutable audit events with tenant-isolation tests.
-- Validate clean-database migration and rollback procedures.
+- Validate rollback procedures.
 
 ### Next
 
