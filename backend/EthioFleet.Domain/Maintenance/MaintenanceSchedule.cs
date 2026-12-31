@@ -77,6 +77,7 @@ public sealed class MaintenanceSchedule : BaseEntity, ITenantOwned, ISoftDeletab
             throw new DomainException("Maintenance completion date and mileage are invalid.");
         }
 
+        Vehicle.RecordOdometer(completedAtMileage);
         NextDueDate = IntervalDays is int days ? completedOn.AddDays(days) : null;
         NextDueMileage = IntervalMileage is decimal miles ? completedAtMileage + miles : null;
         if (NextDueDate is null && NextDueMileage is null)

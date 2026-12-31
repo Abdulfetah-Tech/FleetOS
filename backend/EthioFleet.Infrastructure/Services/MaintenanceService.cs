@@ -15,6 +15,7 @@ public sealed class MaintenanceService(AppDbContext dbContext, EthioFleet.Applic
     {
         var vehicle = await dbContext.Vehicles.SingleOrDefaultAsync(item => item.Id == request.VehicleId, cancellationToken)
             ?? throw new KeyNotFoundException("Vehicle was not found.");
+        vehicle.RecordOdometer(request.Odometer);
         var record = new MaintenanceRecord(vehicle.OrganizationId, vehicle, request.Type, request.Description,
             request.PerformedOn, request.Odometer, request.LaborCost, request.PartsCost, request.CurrencyCode,
             request.ServiceProvider, request.Reference, request.Notes);

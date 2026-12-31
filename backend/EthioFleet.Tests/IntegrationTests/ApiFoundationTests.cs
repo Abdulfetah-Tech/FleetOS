@@ -9,8 +9,7 @@ namespace EthioFleet.Tests.IntegrationTests;
 
 public sealed class ApiFoundationTests : IAsyncLifetime
 {
-    private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder()
-        .WithImage("postgres:16-alpine")
+    private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder("postgres:16-alpine")
         .WithDatabase("ethiofleet_test")
         .WithUsername("ethiofleet_test")
         .WithPassword("local-test-only")
@@ -63,5 +62,8 @@ public sealed class ApiFoundationTests : IAsyncLifetime
         Assert.Equal("healthy", readyJson.RootElement.GetProperty("status").GetString());
         Assert.Contains("postgresql", readyJson.RootElement.GetProperty("checks").EnumerateObject()
             .Select(property => property.Name));
+        Assert.Equal("default-src 'none'; frame-ancestors 'none'; base-uri 'none'",
+            readyResponse.Headers.GetValues("Content-Security-Policy").Single());
+        Assert.Equal("DENY", liveResponse.Headers.GetValues("X-Frame-Options").Single());
     }
 }

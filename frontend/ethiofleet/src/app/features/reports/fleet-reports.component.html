@@ -1,0 +1,121 @@
+<main class="vehicle-main">
+  <header class="page-header">
+    <div>
+      <h1>Reports</h1>
+      <p>Cost breakdown by currency and vehicle utilization for the selected period</p>
+    </div>
+    <button class="secondary-button" type="button" [disabled]="exporting() || loading()" (click)="exportCsv()">
+      {{ exporting() ? 'Exporting…' : 'Export CSV' }}
+    </button>
+  </header>
+
+  <section class="toolbar" aria-label="Report date range">
+    <label>
+      <span>From</span>
+      <input name="fromDate" type="date" [(ngModel)]="fromDate">
+    </label>
+    <label>
+      <span>To</span>
+      <input name="toDate" type="date" [(ngModel)]="toDate">
+    </label>
+    <button class="primary-button" type="button" [disabled]="loading()" (click)="loadReport()">
+      Run report
+    </button>
+  </section>
+
+  @if (exportError()) {
+    <p class="form-error" role="alert">{{ exportError() }}</p>
+  }
+  @if (errorMessage()) {
+    <section class="load-error" role="alert">
+      <p>{{ errorMessage() }}</p>
+      <button type="button" (click)="loadReport()" [disabled]="loading()">Try again</button>
+    </section>
+  }
+
+  @if (loading() && !report()) {
+    <p class="loading-message">Loading report…</p>
+  } @else if (report()) {
+    <section class="summary-grid" aria-label="Currency cost totals">
+      @if (costsByCurrency().length === 0) {
+        <article class="summary-card">
+          <span>Total cost</span>
+          <strong>0.00 ETB</strong>
+          <small>No fuel or maintenance costs in this period</small>
+        </article>
+      } @else {
+        @for (cost of costsByCurrency(); track cost.currencyCode) {
+          <article class="summary-card">
+            <span>Total ({{ cost.currencyCode }})</span>
+            <strong>{{ formatAmount(cost.totalCost) }} {{ cost.currencyCode }}</strong>
+            <small>
+              Fuel: {{ formatAmount(cost.fuelCost) }} · Maintenance: {{ formatAmount(cost.maintenanceCost) }}
+            </small>
+          </article>
+        }
+      }
+    </section>
+
+    <section aria-labelledby="vehicle-costs-heading">
+      <h2 id="vehicle-costs-heading">Vehicle cost breakdown</h2>
+      @if (vehicleCosts().length === 0) {
+        <p class="empty-state">No vehicle cost records in this date range.</p>
+      } @else {
+        <div class="vehicle-table-wrap">
+          <table class="vehicle-table">
+            <thead>
+              <tr>
+                <th scope="col">Vehicle</th>
+                <th scope="col">Currency</th>
+                <th scope="col">Fuel cost</th>
+                <th scope="col">Maintenance cost</th>
+                <th scope="col">Fuel entries</th>
+                <th scope="col">Maintenance entries</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (row of vehicleCosts(); track row.vehicleId + row.currencyCode) {
+                <tr>
+                  <td><strong>{{ row.plateNumber }}</strong></td>
+                  <td>{{ row.currencyCode }}</td>
+                  <td>{{ formatAmount(row.fuelCost) }}</td>
+                  <td>{{ formatAmount(row.maintenanceCost) }}</td>
+                  <td>{{ row.fuelRecordCount }}</td>
+                  <td>{{ row.maintenanceRecordCount }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </section>
+
+    <section aria-labelledby="vehicle-utilization-heading">
+      <h2 id="vehicle-utilization-heading">Vehicle utilization</h2>
+      @if (utilization().length === 0) {
+        <p class="empty-state">No completed trips in this date range.</p>
+      } @else {
+        <div class="vehicle-table-wrap">
+          <table class="vehicle-table">
+            <thead>
+              <tr>
+                <th scope="col">Vehicle</th>
+                <th scope="col">Completed trips</th>
+                <th scope="col">Distance (km)</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (row of utilization(); track row.vehicleId) {
+                <tr>
+                  <td><strong>{{ row.plateNumber }}</strong></td>
+                  <td>{{ row.completedTrips }}</td>
+                  <td>{{ row.distanceKm }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </section>
+  }
+</main>

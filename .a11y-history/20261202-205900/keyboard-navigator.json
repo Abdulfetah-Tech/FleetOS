@@ -1,0 +1,27 @@
+{
+  "skill": "keyboard-navigator",
+  "scope": [
+    "frontend/ethiofleet/src/app/features/fuel/fuel-management.component.html",
+    "frontend/ethiofleet/src/app/features/fuel/fuel-management.component.ts",
+    "frontend/ethiofleet/src/app/features/fuel/fuel-management.component.spec.ts"
+  ],
+  "findings": [
+    {
+      "rule": "KBD-001",
+      "wcag": "n/a",
+      "severity": "moderate",
+      "confidence": "high",
+      "location": "frontend/ethiofleet/src/app/features/fuel/fuel-management.component.html:104",
+      "summary": "Pressing Enter in the vehicle search also applies the fuel form's possibly stale vehicle selection as a records filter.",
+      "fix": "Have this form submission call only searchVehicles(), and add a regression test that selects a vehicle, closes the fuel form, then submits the search with Enter and verifies no vehicle filter is applied.",
+      "evidence": "(ngSubmit)=\"searchVehicles(); setVehicleFilter(chosenVehicleId)\"; the Find vehicles button is type=\"button\", so clicking it only searches, unlike submitting with Enter."
+    }
+  ],
+  "passed": [
+    "The search input has a label, and the visible button and filter select use native keyboard-operable controls.",
+    "The controls follow DOM order without positive tabindex values."
+  ],
+  "notes": [
+    "Pre-change finding. The search submit now invokes only searchVehicles(); the fuel component test covers submitting after a stale selection."
+  ]
+}

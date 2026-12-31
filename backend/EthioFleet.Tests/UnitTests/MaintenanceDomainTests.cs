@@ -65,6 +65,16 @@ public sealed class MaintenanceDomainTests
             "Service", null, null, null, null, null));
     }
 
+    [Fact]
+    public void MaintenanceRecordRejectsOdometerBelowVehicleMileage()
+    {
+        var organizationId = Guid.NewGuid();
+        var vehicle = CreateVehicle(organizationId);
+
+        Assert.Throws<DomainException>(() => new MaintenanceRecord(organizationId, vehicle,
+            MaintenanceType.Preventive, "Oil change", new DateOnly(2026, 6, 1), 99m, 10m, 20m));
+    }
+
     private static Vehicle CreateVehicle(Guid organizationId)
     {
         return new Vehicle("MAINT-1", "Toyota", "Hilux", 2022, VehicleType.Pickup, FuelType.Diesel, 100m)

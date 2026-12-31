@@ -37,24 +37,43 @@ Continue Phase 2 with authorization grants, branch scoping, immutable audit even
 
 - Public registration now creates an unconfirmed company administrator and does not issue a session.
 - Email confirmation is required before login; resend-confirmation and password-reset endpoints use short-lived ASP.NET Core Identity tokens.
+- SMTP delivery validates provider configuration and recipient addresses, escapes HTML email bodies, and closes connected clients safely.
 - Password reset revokes active refresh tokens.
 - Added provider-neutral `IEmailSender`; the default implementation is explicitly unconfigured and returns HTTP 503 for email-dependent operations. Registration rolls back rather than creating an unusable unverified account.
 - Seeded the requested role names. New `CompanyAdministrator` tokens include `CompanyOwner` as a compatibility claim; the full permission mapping is not complete.
 - Duplicate registration responses no longer disclose whether an email is already registered.
+- Added startup EF Core migrations for non-test API environments.
+- Parameterized the Redis host port in Compose for isolated local validation.
+- Added tenant-scoped branch CRUD with organization-unique branch codes, soft deletion, status changes, audit stamping, and an EF Core migration.
+- Centralized tenant role-to-operation policies for fleet, dispatch, maintenance, inspection, finance, and read-only operations.
+- Added the `FinanceManager` role to startup role seeding.
+- Corrected inspection authorization so read-only roles can view inspections while submission/completion require submitter roles.
+- Added database-level PostgreSQL protections that reject `UPDATE` and `DELETE` operations on audit logs.
+- Validated the EF migration chain on a clean PostgreSQL 16 database: latest migration applied, rolled back, and reapplied successfully.
+- Fixed the local loopback CORS origin and rebuilt/redeployed the live API image.
+- Verified live browser login, dashboard, vehicles, maintenance, documents, reports, and finance against the running API.
+- Fixed Reports date binding to send `YYYY-MM-DD` values expected by `DateOnly`.
+- Fixed refresh-token reuse by adding an atomic PostgreSQL compare-and-swap before session rotation.
+- Added CSP, frame, MIME, referrer, permissions, and HTTPS HSTS security headers.
 
 ### Verification
 
 - Targeted registration/confirmation/refresh/logout and password-reset integration tests: 2 passed against PostgreSQL Testcontainers.
 - Tests cover login denial before confirmation, role compatibility, refresh-token revocation after password reset, and explicit unconfigured-provider errors plus rollback when delivery fails.
-- Full Release backend suite: 73 passed; build completed with zero warnings and errors.
+- Full Release backend suite: 99 passed; build completed with zero warnings and errors.
+- Migration model consistency: no pending model changes.
+- Clean isolated PostgreSQL Compose startup applied 19 EF migrations and returned healthy PostgreSQL and Redis readiness checks.
+- Branch domain and tenant-isolation coverage passes. Full Release backend suite: 103 passed.
+- Authorization matrix unit tests and HTTP role-boundary integration cases pass. Full Release backend suite: 110 passed.
+- Audit log mutation and tenant-isolation integration tests pass, including direct SQL update/delete rejection.
 
 ### Outstanding
 
 - Choose and implement an email provider; until then new registration and email-dependent account flows return 503.
 - Persist/share ASP.NET Core Data Protection keys in deployment before enabling email tokens across restarts or replicas.
 - Define and test actual permissions for Operations Manager, Dispatcher, Accountant, Driver, Read-only Analyst, and Super Administrator.
-- Implement branch scoping and immutable audit events with tenant-isolation tests.
-- Validate clean-database migration and rollback procedures.
+- Complete immutable audit-event acceptance coverage and tenant-isolation tests across remaining operations.
+- Validate rollback procedures.
 
 ### Next
 
@@ -90,7 +109,7 @@ Configure an email provider and verify browser login against the real API with a
 
 ## Phase 4 — Core fleet operations
 
-**Status:** In progress; vehicle, driver, assignment, and trip operations are connected workflows.
+**Status:** In progress; vehicle, driver, assignment, trip, and fuel operations are connected workflows.
 
 ### Completed in this slice
 
@@ -102,19 +121,28 @@ Configure an email provider and verify browser login against the real API with a
 - Standardized driver missing-record errors as Problem Details and capped driver search at 100 characters; added regression checks for search validation and owner-only writes.
 - Added inline, lazy-loaded vehicle assignment controls with paginated eligible-driver search, owner-only assignment/end actions, and explicit retry/error states.
 - Added trip scheduling from a vehicle’s active assignment, status-filtered trip history, pagination, and planned/start/complete/cancel lifecycle controls with mileage and time validation.
+- Added tenant-scoped fuel record listing, vehicle filtering, pagination, owner-only creation/removal, active-driver linking, and vehicle odometer advancement.
+- Distinguished a vehicle with no active assignment from assignment-service failures; fuel form validation and vehicle-search errors are surfaced and associated accessibly.
+- Added maintenance record and schedule workflows with owner-only mutations, independent loading/error/retry states, accessible field errors, and mileage/due-trigger validation aligned with the API.
+- Added a vehicle documents view for insurance, registration, inspections, and permits, including searchable vehicle selection, upload metadata/file validation, expiry status, download, archive, and owner-only mutations.
 
 ### Verification
 
 - Shared pagination boundary unit tests pass, including the maximum page value.
-- Angular production build passes without component-style budget warnings.
+- Angular production build passes; the initial JavaScript bundle exceeds the 500 kB warning budget.
+- Trip lifecycle integration coverage verifies tenant-scoped create/start/complete, cross-tenant get/cancel protection, completed-trip filtering, and vehicle odometer advancement.
 - Vehicle tenant-isolation coverage verifies trusted tenant stamping, list isolation, cross-tenant not-found behavior, and protected deletion. Driver integration coverage verifies tenant separation, owner-only mutations, search limits, and Problem Details responses.
-- Backend test suite: 77 passed. Angular tests: 23 passed across 11 files. API build: zero warnings and errors; Angular production build passes.
+- Backend test suite: 92 passed. Angular tests: 47 passed across 16 files. API build: zero warnings and errors.
+- Fuel component tests: 7 passed, covering role-based controls, creation, assignment lookup outcomes, search submission, and associated field errors. The production build completes; its initial bundle is above the 500 kB warning budget.
+- Maintenance component tests: 7 passed, covering mileage defaults and limits, schedule trigger validation, completion focus behavior, role-based controls, independent loading, and vehicle retry errors. The production build completes with an initial bundle of 584.49 kB against the 500 kB warning budget.
+- Vehicle document service and component tests: 8 passed, covering paginated retrieval, multipart upload, download/archive endpoints, owner-only controls, expiry validation, focus, and file-size limits. The full Angular suite passes 47 tests; production build completes with an initial bundle of 619.50 kB against the 500 kB warning budget.
 - Browser verification with intercepted API responses exercised vehicle and driver create/edit/status/remove, the assignment 404/unassigned state, eligible-driver search and assignment, trip list and schedule form, current-assignment lookup, completion form, and authenticated navigation. Dashboard and vehicle layouts were checked at 1440px, 768px, 390px, and 320px; assignment and trip forms were checked at mobile and desktop widths. Light/dark rendering showed no horizontal overflow.
 
 ### Outstanding
 
-- Continue with fuel and maintenance workflows after the corresponding operation requirements and authorization boundaries are validated. Trip delivery evidence and document/insurance views also remain.
+- Verify maintenance and vehicle document workflows against the authenticated live API. Trip delivery evidence also remains.
+- Verify fuel workflows against the authenticated live API; browser checks to date used intercepted responses.
 
 ### Next
 
-Continue with fuel operations after validating their requirements and authorization boundaries.
+Continue Phase 4 by verifying maintenance and vehicle documents against the authenticated live API. SMTP configuration and a confirmed live account remain prerequisites for browser acceptance.

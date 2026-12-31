@@ -1,0 +1,25 @@
+- main [ref=e84]:
+  - generic [ref=e85]:
+    - link "EthioFleet OS" [ref=e86] [cursor=pointer]:
+      - /url: /login
+    - generic [ref=e87]:
+      - heading "Fleet operations, clearly in view." [level=1] [ref=e88]
+      - paragraph [ref=e89]: One workspace for fleet managers and operations teams.
+    - generic [ref=e90]: Ethiopia-first fleet management
+  - region "Sign in" [ref=e91]:
+    - button "Switch to dark theme" [ref=e93] [cursor=pointer]: Dark mode
+    - generic [ref=e94]:
+      - heading "Sign in" [level=2] [ref=e95]
+      - paragraph [ref=e96]: Use your verified EthioFleet account.
+      - generic [ref=e97]:
+        - generic [ref=e98]:
+          - generic [ref=e99]: Email address
+          - textbox "Email address" [ref=e100]
+        - generic [ref=e101]:
+          - generic [ref=e102]: Password
+          - textbox "Password" [ref=e103]
+        - button "Sign in" [ref=e104] [cursor=pointer]
+      - paragraph [ref=e105]:
+        - text: New to EthioFleet?
+        - link "Create an account" [ref=e106] [cursor=pointer]:
+          - /url: /register

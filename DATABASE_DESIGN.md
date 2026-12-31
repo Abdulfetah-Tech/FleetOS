@@ -44,5 +44,6 @@ Design each new table from concrete query/retention patterns. Prefer tenant-scop
 - Keep migrations additive and reviewed; never assume startup auto-migration is appropriate for production.
 - Test upgrades from the previous schema and a fresh database.
 - Define backup/restore, retention, and migration rollback/recovery procedures before production.
+- Verify each reversible migration with `dotnet ef database update <previous-migration>` followed by reapplying the target migration on a disposable PostgreSQL 16 database.
 - Configure PostgreSQL row-level security only as an additional independently tested defense if operational roles and connection pooling can reliably set/reset tenant context.
 - Add representative multi-tenant load fixtures before indexing or partitioning decisions.

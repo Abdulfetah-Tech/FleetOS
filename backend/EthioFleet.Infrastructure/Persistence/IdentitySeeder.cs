@@ -4,15 +4,16 @@ namespace EthioFleet.Infrastructure.Persistence;
 
 public static class IdentitySeeder
 {
+    public static readonly string[] RequiredRoles =
+    [
+        "SuperAdministrator", "SystemAdmin", "CompanyAdministrator", "CompanyOwner",
+        "FleetManager", "OperationsManager", "Dispatcher", "Driver", "Accountant",
+        "FinanceManager", "MaintenanceManager", "ReadOnlyAnalyst", "Employee"
+    ];
+
     public static async Task SeedRolesAsync(RoleManager<IdentityRole<Guid>> roleManager)
     {
-        string[] roles =
-        [
-            "SuperAdministrator", "SystemAdmin", "CompanyAdministrator", "CompanyOwner",
-            "FleetManager", "OperationsManager", "Dispatcher", "Driver", "Accountant",
-            "MaintenanceManager", "ReadOnlyAnalyst", "Employee"
-        ];
-        foreach (var roleName in roles)
+        foreach (var roleName in RequiredRoles)
         {
             if (await roleManager.RoleExistsAsync(roleName))
             {

@@ -34,6 +34,10 @@ public sealed class MaintenanceRecord : BaseEntity, ITenantOwned, ISoftDeletable
         {
             throw new DomainException("Maintenance vehicle must belong to the maintenance organization.");
         }
+        if (odometer < vehicle.CurrentMileage)
+        {
+            throw new DomainException("Maintenance odometer cannot be less than the vehicle's current mileage.");
+        }
 
         if (!Enum.IsDefined(type))
         {
