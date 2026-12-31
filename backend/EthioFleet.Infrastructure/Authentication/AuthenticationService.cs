@@ -250,22 +250,37 @@ public sealed class AuthenticationService(
             return AuthResult.Failure("Refresh token is required.");
         }
 
-        var stored = await dbContext.RefreshTokens.IgnoreQueryFilters()
-            .SingleOrDefaultAsync(token => token.TokenHash == HashToken(request.RefreshToken), cancellationToken);
+        var tokenHash = HashToken(request.RefreshToken);
+        await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
+        var now = clock.UtcNow;
+        var claimed = await dbContext.Database.ExecuteSqlInterpolatedAsync(
+            $"UPDATE refresh_tokens SET revoked_at = {now}, revoked_by_ip = {GetClientIp()} WHERE token_hash = {tokenHash} AND revoked_at IS NULL AND expires_at > {now}",
+            cancellationToken);
+        if (claimed == 0)
+        {
+            var existing = await dbContext.RefreshTokens.IgnoreQueryFilters()
+                .SingleOrDefaultAsync(token => token.TokenHash == tokenHash, cancellationToken);
+            if (existing is null)
+            {
+                await transaction.RollbackAsync(cancellationToken);
+                return AuthResult.Failure("Invalid refresh token.");
+            }
+            if (existing.IsRevoked)
+            {
+                await RevokeFamilyAsync(existing.FamilyId, cancellationToken);
+                await transaction.CommitAsync(cancellationToken);
+                return AuthResult.Failure("Refresh token reuse detected. This session has been revoked.");
+            }
+            await transaction.RollbackAsync(cancellationToken);
+            return AuthResult.Failure("Refresh token has expired.");
+        }
+
+        var stored = await dbContext.RefreshTokens
+            .SingleOrDefaultAsync(token => token.TokenHash == tokenHash, cancellationToken);
         if (stored is null)
         {
+            await transaction.RollbackAsync(cancellationToken);
             return AuthResult.Failure("Invalid refresh token.");
-        }
-
-        if (stored.IsRevoked)
-        {
-            await RevokeFamilyAsync(stored.FamilyId, cancellationToken);
-            return AuthResult.Failure("Refresh token reuse detected. This session has been revoked.");
-        }
-
-        if (stored.ExpiresAt <= clock.UtcNow)
-        {
-            return AuthResult.Failure("Refresh token has expired.");
         }
 
         var user = await userManager.FindByIdAsync(stored.UserId.ToString());
@@ -274,12 +289,15 @@ public sealed class AuthenticationService(
             stored.RevokedAt = clock.UtcNow;
             stored.RevokedByIp = GetClientIp();
             await dbContext.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
             return AuthResult.Failure("The account is unavailable.");
         }
 
         stored.RevokedAt = clock.UtcNow;
         stored.RevokedByIp = GetClientIp();
-        return await CreateSessionAsync(user, cancellationToken, stored);
+        var result = await CreateSessionAsync(user, cancellationToken, stored, transactionAlreadyOpen: true);
+        await transaction.CommitAsync(cancellationToken);
+        return result;
     }
 
     public async Task<bool> RevokeAsync(RevokeTokenRequest request, Guid currentUserId, CancellationToken cancellationToken)

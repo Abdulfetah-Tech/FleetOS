@@ -41,7 +41,7 @@ export class FleetReportsComponent implements OnInit {
     this.loading.set(true);
     this.errorMessage.set(null);
     this.reportService
-      .get(new Date(this.fromDate).toISOString(), new Date(`${this.toDate}T23:59:59Z`).toISOString())
+      .get(this.fromDate, this.toDate)
       .pipe(finalize(() => this.loading.set(false)))
       .subscribe({
         next: (data) => this.report.set(data),
@@ -59,10 +59,7 @@ export class FleetReportsComponent implements OnInit {
     this.exporting.set(true);
     this.exportError.set(null);
     this.reportService
-      .exportCsv(
-        new Date(this.fromDate).toISOString(),
-        new Date(`${this.toDate}T23:59:59Z`).toISOString(),
-      )
+      .exportCsv(this.fromDate, this.toDate)
       .pipe(finalize(() => this.exporting.set(false)))
       .subscribe({
         next: (blob) => {

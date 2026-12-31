@@ -8,7 +8,7 @@ namespace EthioFleet.Api.Controllers;
 [ApiController]
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/inspections")]
-[Authorize(Policy = "InspectionSubmitter")]
+[Authorize(Policy = "TenantMember")]
 public sealed class InspectionsController(IInspectionService inspectionService) : ControllerBase
 {
     [HttpGet]
@@ -32,6 +32,7 @@ public sealed class InspectionsController(IInspectionService inspectionService) 
     }
 
     [HttpPost]
+    [Authorize(Policy = "InspectionSubmitter")]
     [ProducesResponseType<InspectionResponse>(StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -50,6 +51,7 @@ public sealed class InspectionsController(IInspectionService inspectionService) 
     }
 
     [HttpPost("{id:guid}/complete")]
+    [Authorize(Policy = "InspectionSubmitter")]
     [ProducesResponseType<InspectionResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]

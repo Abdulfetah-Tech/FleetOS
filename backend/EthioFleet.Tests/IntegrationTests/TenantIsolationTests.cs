@@ -1,6 +1,7 @@
 using EthioFleet.Application.Interfaces;
 using EthioFleet.Application.Fuel;
 using EthioFleet.Application.Maintenance;
+using EthioFleet.Application.Organizations;
 using EthioFleet.Application.Trips;
 using EthioFleet.Application.Vehicles;
 using EthioFleet.Domain.Assignments;
@@ -131,6 +132,52 @@ public sealed class TenantIsolationTests : IAsyncLifetime
         Assert.True((await tenantAService.GetAsync(vehicleBId, CancellationToken.None)).NotFound);
         Assert.False(await tenantAService.DeleteAsync(vehicleBId, CancellationToken.None));
         Assert.Equal(1, (await tenantAService.ListAsync(new VehicleListQuery(), CancellationToken.None)).TotalCount);
+    }
+
+    [Fact]
+    public async Task BranchServiceScopesReadsWritesAndCodeUniquenessToOrganization()
+    {
+        var organizationA = Guid.NewGuid();
+        var organizationB = Guid.NewGuid();
+        await SeedOrganizationsAsync(organizationA, organizationB);
+
+        Guid branchBId;
+        await using (var tenantAContext = CreateContext(organizationA))
+        {
+            var service = new BranchService(tenantAContext);
+            var created = await service.CreateAsync(
+                new CreateBranchRequest("Addis Ababa", "ADD-01", "Bole"),
+                CancellationToken.None);
+
+            Assert.True(created.Succeeded);
+            Assert.Equal(organizationA, created.Branch!.OrganizationId);
+        }
+
+        await using (var tenantBContext = CreateContext(organizationB))
+        {
+            var service = new BranchService(tenantBContext);
+            var created = await service.CreateAsync(
+                new CreateBranchRequest("Addis Ababa", "ADD-01", "Central"),
+                CancellationToken.None);
+
+            Assert.True(created.Succeeded);
+            Assert.Equal(organizationB, created.Branch!.OrganizationId);
+            branchBId = created.Branch.Id;
+        }
+
+        await using var verifyTenantAContext = CreateContext(organizationA);
+        var tenantAService = new BranchService(verifyTenantAContext);
+        var tenantAPage = await tenantAService.ListAsync(1, 20, null, CancellationToken.None);
+
+        Assert.Single(tenantAPage.Items);
+        Assert.Equal(organizationA, tenantAPage.Items.Single().OrganizationId);
+        Assert.True((await tenantAService.GetAsync(branchBId, CancellationToken.None)).NotFound);
+        Assert.False(await tenantAService.DeleteAsync(branchBId, CancellationToken.None));
+
+        await using var verifyTenantBContext = CreateContext(organizationB);
+        var tenantBService = new BranchService(verifyTenantBContext);
+        var tenantBPage = await tenantBService.ListAsync(1, 20, null, CancellationToken.None);
+        Assert.Single(tenantBPage.Items);
     }
 
     [Fact]

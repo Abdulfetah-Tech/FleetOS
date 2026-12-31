@@ -1,4 +1,5 @@
 using EthioFleet.Application.Authentication;
+using EthioFleet.Infrastructure.Persistence;
 
 namespace EthioFleet.Tests.UnitTests;
 
@@ -29,5 +30,8 @@ public sealed class AuthorizationPolicyMatrixTests
         Assert.DoesNotContain("Employee", AuthorizationPolicies.TenantRoleMatrix[AuthorizationPolicies.FleetReadOnly]);
         Assert.DoesNotContain("Driver", AuthorizationPolicies.TenantRoleMatrix[AuthorizationPolicies.FleetManager]);
         Assert.Equal(["SuperAdministrator", "SystemAdmin"], AuthorizationPolicies.PlatformAdminRoles);
+        Assert.Contains("FinanceManager", IdentitySeeder.RequiredRoles);
+        Assert.Contains("Accountant", IdentitySeeder.RequiredRoles);
+        Assert.Contains("ReadOnlyAnalyst", IdentitySeeder.RequiredRoles);
     }
 }

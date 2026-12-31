@@ -44,6 +44,17 @@ Continue Phase 2 with authorization grants, branch scoping, immutable audit even
 - Duplicate registration responses no longer disclose whether an email is already registered.
 - Added startup EF Core migrations for non-test API environments.
 - Parameterized the Redis host port in Compose for isolated local validation.
+- Added tenant-scoped branch CRUD with organization-unique branch codes, soft deletion, status changes, audit stamping, and an EF Core migration.
+- Centralized tenant role-to-operation policies for fleet, dispatch, maintenance, inspection, finance, and read-only operations.
+- Added the `FinanceManager` role to startup role seeding.
+- Corrected inspection authorization so read-only roles can view inspections while submission/completion require submitter roles.
+- Added database-level PostgreSQL protections that reject `UPDATE` and `DELETE` operations on audit logs.
+- Validated the EF migration chain on a clean PostgreSQL 16 database: latest migration applied, rolled back, and reapplied successfully.
+- Fixed the local loopback CORS origin and rebuilt/redeployed the live API image.
+- Verified live browser login, dashboard, vehicles, maintenance, documents, reports, and finance against the running API.
+- Fixed Reports date binding to send `YYYY-MM-DD` values expected by `DateOnly`.
+- Fixed refresh-token reuse by adding an atomic PostgreSQL compare-and-swap before session rotation.
+- Added CSP, frame, MIME, referrer, permissions, and HTTPS HSTS security headers.
 
 ### Verification
 
@@ -52,13 +63,16 @@ Continue Phase 2 with authorization grants, branch scoping, immutable audit even
 - Full Release backend suite: 99 passed; build completed with zero warnings and errors.
 - Migration model consistency: no pending model changes.
 - Clean isolated PostgreSQL Compose startup applied 19 EF migrations and returned healthy PostgreSQL and Redis readiness checks.
+- Branch domain and tenant-isolation coverage passes. Full Release backend suite: 103 passed.
+- Authorization matrix unit tests and HTTP role-boundary integration cases pass. Full Release backend suite: 110 passed.
+- Audit log mutation and tenant-isolation integration tests pass, including direct SQL update/delete rejection.
 
 ### Outstanding
 
 - Choose and implement an email provider; until then new registration and email-dependent account flows return 503.
 - Persist/share ASP.NET Core Data Protection keys in deployment before enabling email tokens across restarts or replicas.
 - Define and test actual permissions for Operations Manager, Dispatcher, Accountant, Driver, Read-only Analyst, and Super Administrator.
-- Implement branch scoping and immutable audit events with tenant-isolation tests.
+- Complete immutable audit-event acceptance coverage and tenant-isolation tests across remaining operations.
 - Validate rollback procedures.
 
 ### Next

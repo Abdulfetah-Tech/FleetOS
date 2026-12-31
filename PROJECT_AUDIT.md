@@ -42,8 +42,8 @@ The solution references the projects under `backend/`. Similar project folders a
 ## Missing or incomplete product scope
 
 - Angular currently contains only a landing/status shell; there are no login, fleet, dispatch, finance, or administration screens and no API client/auth flow.
-- Organizations are the current tenant boundary. Branches, permissions management, a super-administrator workflow, and the full requested role grants are not implemented. Requested role names are seeded, but most have no operation permissions yet.
-- No email provider is configured; email-dependent account workflows return an explicit service-unavailable response until an adapter is configured. SMS/email notification providers beyond the account email boundary, immutable audit-log records, and production session/device management are absent.
+- Organizations are the tenant boundary. Branch CRUD, central role policies, a super-administrator workflow, and the full requested role grants are still in incremental completion. Tenant-scoped branches, organization-unique branch codes, role-policy mapping, and seeded operational roles are implemented. Remaining work includes role administration and any new operations not yet present in the matrix.
+- No email provider is configured; email-dependent account workflows return an explicit service-unavailable response until an adapter is configured. SMS/email notification providers beyond the account email boundary and production session/device management are absent. Tenant audit-log records are implemented with application and PostgreSQL immutability protections.
 - Revenue, general expenses, allowances, spare parts, route/geofence/GPS records, and live device/provider integrations are absent.
 - There is no AI provider abstraction or assistant. No AI behavior should be implied until implemented and evaluated.
 - PDF/Excel export, production analytics, end-to-end workflows, and production deployment/monitoring/backup configuration are not present.

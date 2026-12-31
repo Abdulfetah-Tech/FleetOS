@@ -61,6 +61,7 @@ public class AppDbContext : IdentityDbContext<AppIdentityUser, IdentityRole<Guid
     public DbSet<Expense> Expenses { get; set; }
     public DbSet<Revenue> Revenues { get; set; }
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
+    public DbSet<Branch> Branches { get; set; }
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
 
     public Guid? CurrentOrganizationId => _tenantContext.OrganizationId;
@@ -68,6 +69,19 @@ public class AppDbContext : IdentityDbContext<AppIdentityUser, IdentityRole<Guid
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
+
+        modelBuilder.Entity<Branch>(entity =>
+        {
+            entity.HasKey(branch => branch.Id);
+            entity.HasIndex(branch => new { branch.OrganizationId, branch.Code }).IsUnique();
+            entity.Property(branch => branch.Name).HasMaxLength(160).IsRequired();
+            entity.Property(branch => branch.Code).HasMaxLength(20).IsRequired();
+            entity.Property(branch => branch.Address).HasMaxLength(300).IsRequired();
+            entity.HasOne<Organization>()
+                .WithMany()
+                .HasForeignKey(branch => branch.OrganizationId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
 
         modelBuilder.Entity<AuditLog>(entity =>
         {

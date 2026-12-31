@@ -15,6 +15,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.IdentityModel.Tokens;
+using Npgsql;
 using Testcontainers.PostgreSql;
 
 namespace EthioFleet.Tests.IntegrationTests;
@@ -115,6 +116,17 @@ public sealed class AuditLogTests : IAsyncLifetime
         var existingLog = await dbContext.AuditLogs.IgnoreQueryFilters().FirstAsync();
         dbContext.AuditLogs.Remove(existingLog);
         await Assert.ThrowsAsync<InvalidOperationException>(() => dbContext.SaveChangesAsync());
+
+        await using var modificationScope = _factory.Services.CreateAsyncScope();
+        var modificationContext = modificationScope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var logToModify = await modificationContext.AuditLogs.IgnoreQueryFilters().FirstAsync();
+        modificationContext.Entry(logToModify).Property("Succeeded").CurrentValue = false;
+        await Assert.ThrowsAsync<InvalidOperationException>(() => modificationContext.SaveChangesAsync());
+
+        await Assert.ThrowsAsync<PostgresException>(() =>
+            modificationContext.Database.ExecuteSqlRawAsync("UPDATE audit_logs SET succeeded = false"));
+        await Assert.ThrowsAsync<PostgresException>(() =>
+            modificationContext.Database.ExecuteSqlRawAsync("DELETE FROM audit_logs"));
     }
 
     private async Task SeedOrganizationAsync(Guid organizationId)

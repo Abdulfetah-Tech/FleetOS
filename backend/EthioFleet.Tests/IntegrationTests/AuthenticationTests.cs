@@ -1103,15 +1103,16 @@ public sealed class AuthenticationTests : IAsyncLifetime
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
         Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/api/v1/vehicles")).StatusCode);
 
-        var rotated = await client.PostAsJsonAsync("/api/v1/auth/refresh", new { refreshToken = firstRefresh });
-        Assert.Equal(HttpStatusCode.OK, rotated.StatusCode);
+        var concurrentA = client.PostAsJsonAsync("/api/v1/auth/refresh", new { refreshToken = firstRefresh });
+        var concurrentB = client.PostAsJsonAsync("/api/v1/auth/refresh", new { refreshToken = firstRefresh });
+        var concurrentResponses = await Task.WhenAll(concurrentA, concurrentB);
+        Assert.Single(concurrentResponses, response => response.StatusCode == HttpStatusCode.OK);
+        Assert.Single(concurrentResponses, response => response.StatusCode == HttpStatusCode.Unauthorized);
+
+        var rotated = concurrentResponses.Single(response => response.StatusCode == HttpStatusCode.OK);
         using var rotatedJson = JsonDocument.Parse(await rotated.Content.ReadAsStringAsync());
         var secondRefresh = rotatedJson.RootElement.GetProperty("tokens").GetProperty("refreshToken").GetString()!;
         Assert.NotEqual(firstRefresh, secondRefresh);
-
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
-        var logout = await client.PostAsJsonAsync("/api/v1/auth/logout", new { refreshToken = secondRefresh });
-        Assert.Equal(HttpStatusCode.NoContent, logout.StatusCode);
 
         var replay = await client.PostAsJsonAsync("/api/v1/auth/refresh", new { refreshToken = firstRefresh });
         Assert.Equal(HttpStatusCode.Unauthorized, replay.StatusCode);
@@ -1313,6 +1314,13 @@ public sealed class AuthenticationTests : IAsyncLifetime
     [InlineData("Dispatcher", "/api/v1/vehicles", HttpStatusCode.Forbidden)]
     [InlineData("ReadOnlyAnalyst", "/api/v1/dashboard/fleet", HttpStatusCode.OK)]
     [InlineData("ReadOnlyAnalyst", "/api/v1/maintenance/records", HttpStatusCode.Forbidden)]
+    [InlineData("ReadOnlyAnalyst", "/api/v1/inspections", HttpStatusCode.OK)]
+    [InlineData("MaintenanceManager", "/api/v1/inspections", HttpStatusCode.OK)]
+    [InlineData("Employee", "/api/v1/inspections", HttpStatusCode.Forbidden)]
+    [InlineData("ReadOnlyAnalyst", "/api/v1/finance/summary", HttpStatusCode.OK)]
+    [InlineData("Accountant", "/api/v1/finance/summary", HttpStatusCode.OK)]
+    [InlineData("FinanceManager", "/api/v1/finance/summary", HttpStatusCode.OK)]
+    [InlineData("ReadOnlyAnalyst", "/api/v1/reports/fleet?from=2026-01-01&to=2026-12-31", HttpStatusCode.Forbidden)]
     [InlineData("Employee", "/api/v1/dashboard/fleet", HttpStatusCode.Forbidden)]
     [InlineData("Driver", "/api/v1/trips", HttpStatusCode.Forbidden)]
     [InlineData("Accountant", "/api/v1/reports/fleet?from=2026-01-01&to=2026-12-31", HttpStatusCode.OK)]
